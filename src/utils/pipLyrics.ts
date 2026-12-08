@@ -50,6 +50,12 @@ export async function openFloatingLyricPip(opts: {
   if (docPip && typeof docPip.requestWindow === 'function') {
     try {
       const pipWin = await docPip.requestWindow({ width: 520, height: 96 });
+      try {
+        const targetX = Math.max(0, Math.round((window.screen.availWidth - 520) / 2));
+        pipWin.moveTo?.(targetX, 0);
+      } catch {
+        // Browsers ignore moveTo on PiP for anti-spoofing; user can drag once
+      }
       const doc = pipWin.document;
 
       doc.head.innerHTML = `

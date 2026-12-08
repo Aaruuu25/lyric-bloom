@@ -543,6 +543,15 @@ export function App() {
     if (ctrl) {
       pipRef.current = ctrl;
       setIsPipOpen(true);
+      try {
+        if (!localStorage.getItem('lyric-bloom:pip-tip-shown')) {
+          localStorage.setItem('lyric-bloom:pip-tip-shown', '1');
+          setToastMsg('Tip: Drag the floating bar to the top once — your browser remembers its spot');
+          window.setTimeout(() => setToastMsg(null), 4200);
+        }
+      } catch {
+        // ignore
+      }
     } else {
       setToastMsg('Floating PiP window is not supported in this browser');
       window.setTimeout(() => setToastMsg(null), 2800);
@@ -622,11 +631,27 @@ export function App() {
       } else if (e.key === 'g' || e.key === 'G') {
         e.preventDefault();
         setPureGarden((v) => !v);
+      } else if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault();
+        const nextPos: LyricPosition = lyricPosition === 'notch' ? 'lower' : 'notch';
+        handleSelectLyricPosition(nextPos);
+        setToastMsg(nextPos === 'notch' ? 'Top Notch lyrics on' : 'Lower Golden Ribbon on');
+        window.setTimeout(() => setToastMsg(null), 2000);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [studioOpen, connectedOpen, lyricsOpen, handleUserTogglePlay, handleUserSeek, currentTime, toggleFullscreen]);
+  }, [
+    studioOpen,
+    connectedOpen,
+    lyricsOpen,
+    lyricPosition,
+    handleSelectLyricPosition,
+    handleUserTogglePlay,
+    handleUserSeek,
+    currentTime,
+    toggleFullscreen,
+  ]);
 
   const handleUploadAudio = (file: File) => {
     const url = URL.createObjectURL(file);
