@@ -20,10 +20,128 @@ interface CompanionSpec {
 }
 
 const COMPANIONS: CompanionSpec[] = [
-  { offsetXFactor: -0.17, tipYFactor: 0.56, scale: 0.52, startAt: 0.24, endAt: 0.62, swayPhase: 1.1, petalCount: 5 },
-  { offsetXFactor: 0.18, tipYFactor: 0.51, scale: 0.58, startAt: 0.38, endAt: 0.74, swayPhase: 2.4, petalCount: 6 },
-  { offsetXFactor: -0.10, tipYFactor: 0.36, scale: 0.42, startAt: 0.52, endAt: 0.84, swayPhase: 3.7, petalCount: 5 },
-  { offsetXFactor: 0.11, tipYFactor: 0.64, scale: 0.44, startAt: 0.66, endAt: 0.92, swayPhase: 4.9, petalCount: 5 },
+  { offsetXFactor: -0.17, tipYFactor: 0.56, scale: 0.52, startAt: 0.18, endAt: 0.56, swayPhase: 1.1, petalCount: 5 },
+  { offsetXFactor: 0.18, tipYFactor: 0.51, scale: 0.58, startAt: 0.28, endAt: 0.66, swayPhase: 2.4, petalCount: 6 },
+  { offsetXFactor: -0.10, tipYFactor: 0.36, scale: 0.42, startAt: 0.42, endAt: 0.78, swayPhase: 3.7, petalCount: 5 },
+  { offsetXFactor: 0.11, tipYFactor: 0.64, scale: 0.44, startAt: 0.52, endAt: 0.86, swayPhase: 4.9, petalCount: 5 },
+  { offsetXFactor: -0.24, tipYFactor: 0.44, scale: 0.38, startAt: 0.34, endAt: 0.72, swayPhase: 5.5, petalCount: 5 },
+  { offsetXFactor: 0.25, tipYFactor: 0.39, scale: 0.40, startAt: 0.48, endAt: 0.84, swayPhase: 0.6, petalCount: 5 },
+];
+
+interface EdgeBloomSpec {
+  baseX: (w: number) => number;
+  baseY: (h: number) => number;
+  tipX: (w: number) => number;
+  tipY: (h: number) => number;
+  curveX: number;
+  scale: number;
+  startAt: number;
+  endAt: number;
+  swayPhase: number;
+  petalCount: number;
+}
+
+const EDGE_BLOOMS: EdgeBloomSpec[] = [
+  // Framing the top-left Now Playing card
+  {
+    baseX: () => 18,
+    baseY: () => 0,
+    tipX: (w) => Math.min(w * 0.24, 305),
+    tipY: () => 68,
+    curveX: 45,
+    scale: 0.42,
+    startAt: 0.04,
+    endAt: 0.45,
+    swayPhase: 0.9,
+    petalCount: 5,
+  },
+  {
+    baseX: () => 0,
+    baseY: () => 74,
+    tipX: () => 54,
+    tipY: () => 126,
+    curveX: -14,
+    scale: 0.36,
+    startAt: 0.12,
+    endAt: 0.55,
+    swayPhase: 2.1,
+    petalCount: 5,
+  },
+  // Top-right balancing floral spray
+  {
+    baseX: (w) => w - 16,
+    baseY: () => 0,
+    tipX: (w) => w - Math.min(w * 0.12, 120),
+    tipY: () => 92,
+    curveX: -32,
+    scale: 0.46,
+    startAt: 0.16,
+    endAt: 0.58,
+    swayPhase: 3.3,
+    petalCount: 6,
+  },
+  {
+    baseX: (w) => w,
+    baseY: () => 38,
+    tipX: (w) => w - Math.min(w * 0.06, 58),
+    tipY: () => 142,
+    curveX: 16,
+    scale: 0.34,
+    startAt: 0.3,
+    endAt: 0.72,
+    swayPhase: 4.2,
+    petalCount: 5,
+  },
+  // Lower-left framing the Golden Ribbon lyrics
+  {
+    baseX: (w) => Math.max(12, w * 0.03),
+    baseY: (h) => h,
+    tipX: (w) => Math.max(46, w * 0.09),
+    tipY: (h) => h * 0.74,
+    curveX: -24,
+    scale: 0.48,
+    startAt: 0.08,
+    endAt: 0.52,
+    swayPhase: 1.7,
+    petalCount: 5,
+  },
+  {
+    baseX: (w) => Math.max(24, w * 0.06),
+    baseY: (h) => h,
+    tipX: (w) => Math.max(82, w * 0.15),
+    tipY: (h) => h * 0.84,
+    curveX: 18,
+    scale: 0.36,
+    startAt: 0.26,
+    endAt: 0.68,
+    swayPhase: 5.1,
+    petalCount: 5,
+  },
+  // Lower-right framing the Golden Ribbon lyrics
+  {
+    baseX: (w) => Math.min(w - 12, w * 0.97),
+    baseY: (h) => h,
+    tipX: (w) => Math.min(w - 46, w * 0.91),
+    tipY: (h) => h * 0.73,
+    curveX: 24,
+    scale: 0.5,
+    startAt: 0.1,
+    endAt: 0.54,
+    swayPhase: 2.9,
+    petalCount: 6,
+  },
+  {
+    baseX: (w) => Math.min(w - 24, w * 0.94),
+    baseY: (h) => h,
+    tipX: (w) => Math.min(w - 82, w * 0.85),
+    tipY: (h) => h * 0.83,
+    curveX: -18,
+    scale: 0.36,
+    startAt: 0.32,
+    endAt: 0.74,
+    swayPhase: 4.5,
+    petalCount: 5,
+  },
 ];
 
 function clamp01(v: number): number {
@@ -384,6 +502,30 @@ export function FlowerCanvas({
           compProg,
           baseScale * comp.scale,
           comp.petalCount,
+          false,
+          bass,
+          sway,
+          th
+        );
+      }
+
+      // Edge & framing flowers around top tab, top-right, and lyrics ribbon
+      for (const edge of EDGE_BLOOMS) {
+        const edgeProg = Math.max(
+          0.18,
+          rangeProgress(songProgress, edge.startAt, edge.endAt)
+        );
+        const sway = rm ? 0 : Math.sin(t * 0.75 + edge.swayPhase) * 6;
+        drawStemAndFlower(
+          ctx,
+          edge.baseX(w),
+          edge.baseY(h),
+          edge.tipX(w),
+          edge.tipY(h),
+          edge.curveX,
+          edgeProg,
+          baseScale * edge.scale,
+          edge.petalCount,
           false,
           bass,
           sway,
