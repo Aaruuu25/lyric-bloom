@@ -10,7 +10,6 @@ import {
   Play,
   RotateCcw,
   Search,
-  Sparkles,
   Trash2,
   Undo2,
   Upload,
@@ -69,7 +68,6 @@ interface TrackStudioModalProps {
     lines: LyricLine[]
   ) => void;
   onApplyLrc: (lrcText: string, lines: LyricLine[], parsedMeta: Partial<TrackMeta>) => void;
-  onLoadDemo: () => void;
   onPlayFromStart: () => Promise<void>;
   onPause: () => void;
 }
@@ -104,7 +102,6 @@ export function TrackStudioModal({
   onSelectYouTube,
   onUpdateYouTubeLyrics,
   onApplyLrc,
-  onLoadDemo,
   onPlayFromStart,
   onPause,
 }: TrackStudioModalProps) {
@@ -864,18 +861,6 @@ export function TrackStudioModal({
             </label>
 
             <div className="studio-footer">
-              <button
-                type="button"
-                className="studio-btn-ghost"
-                onClick={() => {
-                  onLoadDemo();
-                  onClose();
-                }}
-              >
-                <Sparkles size={15} />
-                <span>Load Demo</span>
-              </button>
-
               <div className="studio-footer-right">
                 <button type="button" className="studio-btn-ghost" onClick={onClose}>
                   Cancel

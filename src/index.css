@@ -252,6 +252,26 @@ body,
   place-items: center;
 }
 
+.stage-center.is-clickable-bloom {
+  cursor: pointer;
+}
+
+.center-bloom-prompt {
+  position: absolute;
+  bottom: 22vh;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(14, 16, 28, 0.36);
+  border: 1px solid rgba(247, 240, 230, 0.12);
+  color: rgba(247, 240, 230, 0.72);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1rem;
+  letter-spacing: 0.05em;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+}
+
 .center-start-hint {
   display: inline-flex;
   align-items: center;

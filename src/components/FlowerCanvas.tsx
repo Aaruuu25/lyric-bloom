@@ -5,6 +5,7 @@ interface FlowerCanvasProps {
   currentTime: number;
   duration: number;
   isPlaying: boolean;
+  hasMedia: boolean;
   theme: MoodTheme;
   flowerId: FlowerSpeciesId;
   reducedMotion: boolean;
@@ -624,6 +625,7 @@ export function FlowerCanvas({
   currentTime,
   duration,
   isPlaying,
+  hasMedia,
   theme,
   flowerId,
   reducedMotion,
@@ -635,6 +637,7 @@ export function FlowerCanvas({
     currentTime,
     duration,
     isPlaying,
+    hasMedia,
     theme,
     flowerId,
     reducedMotion,
@@ -644,6 +647,7 @@ export function FlowerCanvas({
     currentTime,
     duration,
     isPlaying,
+    hasMedia,
     theme,
     flowerId,
     reducedMotion,
@@ -676,6 +680,7 @@ export function FlowerCanvas({
       const {
         currentTime: t,
         duration: dur,
+        hasMedia: hasTrack,
         theme: th,
         flowerId: sp,
         reducedMotion: rm,
@@ -687,9 +692,11 @@ export function FlowerCanvas({
       ctx.clearRect(0, 0, w, h);
 
       const sprites = getSprites(th, sp);
-      const songProgress = dur > 0 ? clamp01(t / dur) : 0.35;
+      // Properly bloomed flower on the idle welcome screen when no song is loaded yet
+      const songProgress = !hasTrack ? 1 : dur > 0 ? clamp01(t / dur) : 0.35;
       const mainProgress = Math.max(0.16, songProgress);
-      const bass = rm ? 0 : sb(t);
+      const animClock = hasTrack ? t : performance.now() / 1000;
+      const bass = rm ? 0 : sb(animClock);
 
       const centerX = w * 0.5;
       const centerY = h * 0.44;
@@ -704,14 +711,14 @@ export function FlowerCanvas({
       const baseY = h * 0.84;
 
       if (!rm) {
-        drawAmbientBokeh(ctx, w, h, t, bass, th.auraRgba);
-        drawBassHalos(ctx, centerX, centerY, t, songProgress, bass, baseScale, th.stamenColor);
+        drawAmbientBokeh(ctx, w, h, animClock, bass, th.auraRgba);
+        drawBassHalos(ctx, centerX, centerY, animClock, songProgress, bass, baseScale, th.stamenColor);
       }
 
       for (const comp of COMPANIONS) {
         const compProg = rangeProgress(songProgress, comp.startAt, comp.endAt);
         if (compProg <= 0.01) continue;
-        const sway = rm ? 0 : Math.sin(t * 0.85 + comp.swayPhase) * 9;
+        const sway = rm ? 0 : Math.sin(animClock * 0.85 + comp.swayPhase) * 9;
         const spreadX =
           Math.min(w * Math.abs(comp.offsetXFactor), 185) * Math.sign(comp.offsetXFactor);
         drawStemAndFlower(
@@ -734,7 +741,7 @@ export function FlowerCanvas({
 
       for (const edge of EDGE_BLOOMS) {
         const edgeProg = Math.max(0.18, rangeProgress(songProgress, edge.startAt, edge.endAt));
-        const sway = rm ? 0 : Math.sin(t * 0.75 + edge.swayPhase) * 6;
+        const sway = rm ? 0 : Math.sin(animClock * 0.75 + edge.swayPhase) * 6;
         drawStemAndFlower(
           ctx,
           sp,
@@ -753,7 +760,7 @@ export function FlowerCanvas({
         );
       }
 
-      const mainSway = rm ? 0 : Math.sin(t * 0.7) * 7;
+      const mainSway = rm ? 0 : Math.sin(animClock * 0.7) * 7;
       drawStemAndFlower(
         ctx,
         sp,
@@ -772,8 +779,8 @@ export function FlowerCanvas({
       );
 
       if (!rm) {
-        drawFireflies(ctx, w, h, t, songProgress, bass, th.stamenColor);
-        drawDriftingPetals(ctx, sprites.mid, w, h, t, songProgress);
+        drawFireflies(ctx, w, h, animClock, songProgress, bass, th.stamenColor);
+        drawDriftingPetals(ctx, sprites.mid, w, h, animClock, songProgress);
       }
     };
 
@@ -795,7 +802,7 @@ export function FlowerCanvas({
     let rafId = 0;
     let lastDraw = 0;
     const loop = (now: number) => {
-      if (stateRef.current.isPlaying || now - lastDraw > 120) {
+      if (stateRef.current.isPlaying || !stateRef.current.hasMedia || now - lastDraw > 120) {
         drawFrame();
         lastDraw = now;
       }

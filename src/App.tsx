@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Search, SkipForward, X } from 'lucide-react';
+import { SkipForward, X } from 'lucide-react';
 import { ConnectedModal } from './components/ConnectedModal';
 import { FlowerCanvas } from './components/FlowerCanvas';
 import { LyricsDrawer } from './components/LyricsDrawer';
@@ -20,7 +20,6 @@ import {
   MOOD_THEMES,
   type MoodThemeId,
 } from './types/theme';
-import { generateDemoTrack } from './utils/demoAudio';
 import { type ClipRecorderHandle, startClipRecording } from './utils/clipRecorder';
 import { parseLrc } from './utils/lrcParser';
 import { autoTimePlainLyrics, searchSyncedLyrics } from './utils/lyricsSearch';
@@ -45,11 +44,10 @@ export function App() {
   const [lines, setLines] = useState<LyricLine[]>([]);
   const [offsetSec, setOffsetSec] = useState(0);
   const [meta, setMeta] = useState<TrackMeta>({
-    title: 'Loading demo…',
-    artist: 'Lumen & Moss',
+    title: 'Petal & Verse',
+    artist: 'Tap the flower to choose a song',
     coverUrl: null,
   });
-  const [isDemoReady, setIsDemoReady] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
   const [connectedOpen, setConnectedOpen] = useState(false);
   const [lyricsOpen, setLyricsOpen] = useState(false);
@@ -368,18 +366,6 @@ export function App() {
     objectUrlsRef.current.push(url);
   };
 
-  const loadDemo = useCallback(async () => {
-    const demo = await generateDemoTrack();
-    registerObjectUrl(demo.audioUrl);
-    setMediaSource({ type: 'audio', src: demo.audioUrl });
-    setLrcText(demo.lrcText);
-    setOffsetSec(0);
-    const parsed = parseLrc(demo.lrcText, 38);
-    setLines(parsed.lines);
-    setMeta(demo.meta);
-    setIsDemoReady(true);
-  }, []);
-
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const sharedVideo = params.get('v');
@@ -407,7 +393,6 @@ export function App() {
         artist: sharedArtist || 'YouTube',
         coverUrl: thumb,
       });
-      setIsDemoReady(true);
 
       if (sharedTitle) {
         searchSyncedLyrics(sharedTitle, sharedArtist, 0).then((matches) => {
@@ -423,8 +408,6 @@ export function App() {
           }
         });
       }
-    } else {
-      loadDemo();
     }
 
     return () => {
@@ -432,7 +415,7 @@ export function App() {
         URL.revokeObjectURL(url);
       }
     };
-  }, [loadDemo]);
+  }, []);
 
   useEffect(() => {
     if (duration > 0 && lrcText) {
@@ -717,6 +700,7 @@ export function App() {
         currentTime={currentTime}
         duration={duration}
         isPlaying={isPlaying}
+        hasMedia={Boolean(mediaSource)}
         theme={MOOD_THEMES[themeId]}
         flowerId={flowerId}
         reducedMotion={reducedMotion}
@@ -740,8 +724,18 @@ export function App() {
         />
       </header>
 
-      {/* Centre stage */}
-      <main className="stage-center" onClick={() => !studioOpen && !connectedOpen && handleUserTogglePlay()}>
+      {/* Centre stage: clicking the bloomed flower when no song is loaded opens Search */}
+      <main
+        className={`stage-center ${!mediaSource ? 'is-clickable-bloom' : ''}`}
+        onClick={() => {
+          if (studioOpen || connectedOpen || lyricsOpen) return;
+          if (!mediaSource) {
+            openStudio('youtube');
+          } else {
+            handleUserTogglePlay();
+          }
+        }}
+      >
         {ytError && (
           <div className="center-error-pill" onClick={(e) => e.stopPropagation()}>
             <span>{ytError}</span>
@@ -755,7 +749,13 @@ export function App() {
           <div className="center-buffering-pill">Loading stream…</div>
         )}
 
-        {!ytError && !isBuffering && !isPlaying && currentTime === 0 && isDemoReady && (
+        {!mediaSource && (
+          <div className="center-bloom-prompt">
+            Tap the flower to search a song
+          </div>
+        )}
+
+        {mediaSource && !ytError && !isBuffering && !isPlaying && currentTime === 0 && (
           <div className="center-start-actions" onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
@@ -764,14 +764,6 @@ export function App() {
             >
               <span className="center-start-dot" aria-hidden="true" />
               <span>Press to begin</span>
-            </button>
-            <button
-              type="button"
-              className="center-search-hint"
-              onClick={() => openStudio('youtube')}
-            >
-              <Search size={14} />
-              <span>Search any song on YouTube</span>
             </button>
           </div>
         )}
@@ -930,7 +922,6 @@ export function App() {
         onSelectYouTube={handleSelectYouTube}
         onUpdateYouTubeLyrics={handleUpdateYouTubeLyrics}
         onApplyLrc={handleApplyLrc}
-        onLoadDemo={loadDemo}
         onPlayFromStart={handlePlayFromStart}
         onPause={pause}
       />
