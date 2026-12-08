@@ -7,49 +7,311 @@ interface LyricStageProps {
   reducedMotion: boolean;
 }
 
-const EXIT_DURATION = 1.45;
-const CHAR_BLOOM_DURATION = 0.34;
+const EXIT_DURATION = 1.5;
+const WORD_BLOOM_DURATION = 0.42;
+const VIEW_W = 1000;
+const VIEW_H = 220;
+
+interface WordNode {
+  text: string;
+  startTime: number;
+  endTime: number;
+  baseX: number;
+  baseY: number;
+  phase: number;
+  floatAmpX: number;
+  floatAmpY: number;
+  tiltDeg: number;
+}
 
 function easeOutCubic(t: number): number {
-  const clamped = Math.min(1, Math.max(0, t));
-  return 1 - Math.pow(1 - clamped, 3);
+  const c = Math.min(1, Math.max(0, t));
+  return 1 - Math.pow(1 - c, 3);
 }
 
-function easeOutQuart(t: number): number {
-  const clamped = Math.min(1, Math.max(0, t));
-  return 1 - Math.pow(1 - clamped, 4);
+function easeOutBack(t: number): number {
+  const c = Math.min(1, Math.max(0, t));
+  const c1 = 1.4;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(c - 1, 3) + c1 * Math.pow(c - 1, 2);
 }
 
-function getCharRevealTimes(line: LyricLine): number[] {
-  const chars = Array.from(line.text);
-  const total = chars.length;
-  if (total === 0) return [];
+function hashWord(str: string, idx: number): number {
+  let h = 2166136261 ^ idx;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967295;
+}
+
+function buildWordNodes(line: LyricLine): WordNode[] {
+  let rawWords: { text: string; startTime: number; endTime: number }[] = [];
 
   if (line.words && line.words.length > 0) {
-    const times: number[] = [];
-    for (const word of line.words) {
-      const wordChars = Array.from(word.text);
-      const count = wordChars.length;
-      const span = Math.max(0.06, word.endTime - word.startTime);
-      for (let i = 0; i < count; i++) {
-        const frac = count > 1 ? i / count : 0;
-        times.push(word.startTime + frac * span * 0.88);
-      }
-    }
-    while (times.length < total) {
-      times.push(times[times.length - 1] ?? line.startTime);
-    }
-    return times.slice(0, total);
+    rawWords = line.words
+      .map((w) => ({
+        text: w.text.trim(),
+        startTime: w.startTime,
+        endTime: w.endTime,
+      }))
+      .filter((w) => w.text.length > 0);
+  } else {
+    const parts = line.text.trim().split(/\s+/).filter(Boolean);
+    const totalChars = parts.reduce((acc, p) => acc + p.length, 0) || 1;
+    const lineSpan = Math.max(0.7, line.endTime - line.startTime);
+    const typingWindow = Math.min(lineSpan * 0.74, Math.max(1.1, totalChars * 0.055));
+
+    let cursor = line.startTime;
+    rawWords = parts.map((word) => {
+      const share = (word.length / totalChars) * typingWindow;
+      const startTime = cursor;
+      const endTime = cursor + Math.max(0.14, share);
+      cursor = endTime;
+      return { text: word, startTime, endTime };
+    });
   }
 
-  const lineSpan = Math.max(0.6, line.endTime - line.startTime);
-  const typingWindow = Math.min(lineSpan * 0.68, Math.max(0.95, total * 0.042));
-  const times: number[] = [];
-  for (let i = 0; i < total; i++) {
-    const frac = total > 1 ? i / (total - 1) : 0;
-    times.push(line.startTime + frac * typingWindow);
+  const count = rawWords.length;
+  if (count === 0) return [];
+
+  const padX = count <= 3 ? 220 : count <= 5 ? 140 : 85;
+  const spanX = VIEW_W - padX * 2;
+
+  return rawWords.map((w, idx) => {
+    const t = count === 1 ? 0.5 : idx / (count - 1);
+    const h = hashWord(w.text, idx);
+
+    // Line-graph contour: alternating melodic peaks & valleys with organic wave
+    const wave = Math.sin(t * Math.PI * 2.2 + h * 1.4) * 34;
+    const stepZig = (idx % 2 === 0 ? -1 : 1) * (12 + h * 16);
+    const baseX = padX + t * spanX;
+    const baseY = Math.max(66, Math.min(VIEW_H - 36, 128 + wave + stepZig));
+
+    return {
+      ...w,
+      baseX,
+      baseY,
+      phase: h * Math.PI * 2 + idx * 0.85,
+      floatAmpX: 3.5 + h * 3.5,
+      floatAmpY: 6.5 + h * 5.5,
+      tiltDeg: (h - 0.5) * 4.2,
+    };
+  });
+}
+
+function getAnimatedPoint(
+  node: WordNode,
+  clockTime: number,
+  reducedMotion: boolean
+): { x: number; y: number } {
+  if (reducedMotion) {
+    return { x: node.baseX, y: node.baseY };
   }
-  return times;
+  const dx = Math.sin(clockTime * 1.15 + node.phase) * node.floatAmpX;
+  const dy = Math.cos(clockTime * 1.45 + node.phase * 1.3) * node.floatAmpY;
+  return {
+    x: node.baseX + dx,
+    y: node.baseY + dy,
+  };
+}
+
+function buildSmoothRibbonPath(points: { x: number; y: number }[]): string {
+  if (points.length === 0) return '';
+  if (points.length === 1) {
+    return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  }
+
+  let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i];
+    const p1 = points[i + 1];
+    const cx1 = p0.x + (p1.x - p0.x) * 0.48;
+    const cy1 = p0.y;
+    const cx2 = p0.x + (p1.x - p0.x) * 0.52;
+    const cy2 = p1.y;
+    d += ` C ${cx1.toFixed(1)} ${cy1.toFixed(1)}, ${cx2.toFixed(1)} ${cy2.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+  }
+  return d;
+}
+
+function renderConstellation(
+  line: LyricLine,
+  clockTime: number,
+  reducedMotion: boolean,
+  exitProgress = 0
+) {
+  const nodes = buildWordNodes(line);
+  if (nodes.length === 0) return null;
+
+  const isExiting = exitProgress > 0;
+  const exitEased = easeOutCubic(exitProgress);
+
+  // Compute animated coordinates for every word
+  const coords = nodes.map((n) => getAnimatedPoint(n, clockTime, reducedMotion));
+
+  // Build progressive ribbon points up to the current playback time
+  const visiblePoints: { x: number; y: number }[] = [];
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i];
+    const pt = coords[i];
+    if (clockTime >= node.startTime) {
+      visiblePoints.push(pt);
+      // If next word hasn't started yet, interpolate the ribbon's leading tip toward it!
+      if (i + 1 < nodes.length && clockTime < nodes[i + 1].startTime) {
+        const nextNode = nodes[i + 1];
+        const nextPt = coords[i + 1];
+        const segDur = Math.max(0.08, nextNode.startTime - node.startTime);
+        const segP = easeOutCubic((clockTime - node.startTime) / segDur);
+        visiblePoints.push({
+          x: pt.x + (nextPt.x - pt.x) * segP,
+          y: pt.y + (nextPt.y - pt.y) * segP,
+        });
+      }
+    }
+  }
+
+  const ribbonPath = buildSmoothRibbonPath(visiblePoints);
+  const tipPoint =
+    visiblePoints.length > 0 ? visiblePoints[visiblePoints.length - 1] : null;
+
+  const containerStyle: React.CSSProperties = isExiting
+    ? reducedMotion
+      ? { opacity: 1 - exitEased }
+      : {
+          opacity: 1 - exitEased,
+          transform: `translate3d(0, ${(-exitEased * 44).toFixed(1)}px, 0) scale(${(
+            1 +
+            exitEased * 0.04
+          ).toFixed(3)})`,
+          filter: `blur(${(exitEased * 7).toFixed(2)}px)`,
+        }
+    : {};
+
+  return (
+    <div
+      key={`${isExiting ? 'exit' : 'active'}-${line.id}`}
+      className={`constellation-line ${isExiting ? 'is-exiting' : 'is-active'}`}
+      style={containerStyle}
+    >
+      {/* Golden Ribbon Line-Graph SVG */}
+      <svg
+        className="ribbon-svg"
+        viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id={`goldGrad-${line.id}`} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#d49b4b" stopOpacity="0.55" />
+            <stop offset="45%" stopColor="#f9df9f" stopOpacity="0.95" />
+            <stop offset="85%" stopColor="#fff3d1" stopOpacity="1" />
+            <stop offset="100%" stopColor="#eab8c2" stopOpacity="0.9" />
+          </linearGradient>
+          <filter id={`goldGlow-${line.id}`} x="-20%" y="-40%" width="140%" height="180%">
+            <feGaussianBlur stdDeviation="4.5" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+
+        {ribbonPath && (
+          <>
+            {/* Soft outer golden aura */}
+            <path
+              d={ribbonPath}
+              fill="none"
+              stroke={`url(#goldGrad-${line.id})`}
+              strokeWidth="9"
+              strokeLinecap="round"
+              opacity="0.2"
+              filter={`url(#goldGlow-${line.id})`}
+            />
+            {/* Core luminous golden ribbon */}
+            <path
+              d={ribbonPath}
+              fill="none"
+              stroke={`url(#goldGrad-${line.id})`}
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              filter={`url(#goldGlow-${line.id})`}
+            />
+          </>
+        )}
+
+        {/* Word anchor nodes along the line graph */}
+        {nodes.map((node, idx) => {
+          const p = Math.min(1, Math.max(0, (clockTime - node.startTime) / WORD_BLOOM_DURATION));
+          if (p <= 0) return null;
+          const pt = coords[idx];
+          const r = 3.2 + (1 - p) * 2.5;
+          return (
+            <g key={`dot-${idx}`}>
+              <circle
+                cx={pt.x}
+                cy={pt.y}
+                r={r * 2.6}
+                fill="#f9df9f"
+                opacity={0.22 * p}
+              />
+              <circle
+                cx={pt.x}
+                cy={pt.y}
+                r={r}
+                fill="#fff5dc"
+                opacity={0.95 * p}
+              />
+            </g>
+          );
+        })}
+
+        {/* Traveling comet spark at the leading tip of the ribbon */}
+        {!isExiting && tipPoint && (
+          <g>
+            <circle cx={tipPoint.x} cy={tipPoint.y} r="10" fill="#f9df9f" opacity="0.28" />
+            <circle cx={tipPoint.x} cy={tipPoint.y} r="3.6" fill="#ffffff" opacity="0.98" />
+          </g>
+        )}
+      </svg>
+
+      {/* Floating Word Nodes */}
+      <div className="constellation-words">
+        {nodes.map((node, idx) => {
+          const rawP = (clockTime - node.startTime) / WORD_BLOOM_DURATION;
+          if (rawP <= 0) return null;
+
+          const p = Math.min(1, rawP);
+          const e = reducedMotion ? p : easeOutBack(p);
+          const pt = coords[idx];
+          const leftPct = (pt.x / VIEW_W) * 100;
+          const topPct = (pt.y / VIEW_H) * 100;
+          const blurPx = reducedMotion ? 0 : (1 - Math.min(1, p * 1.25)) * 7;
+          const yLift = reducedMotion ? 0 : (1 - e) * 16;
+
+          return (
+            <span
+              key={`word-${idx}`}
+              className={`constellation-word ${p < 1 ? 'is-entering' : 'is-floating'}`}
+              style={{
+                left: `${leftPct.toFixed(2)}%`,
+                top: `${topPct.toFixed(2)}%`,
+                opacity: Math.min(1, p * 1.35),
+                transform: `translate(-50%, calc(-100% - 12px + ${yLift.toFixed(1)}px)) scale(${(
+                  0.84 +
+                  e * 0.16
+                ).toFixed(3)}) rotate(${reducedMotion ? 0 : node.tiltDeg.toFixed(2)}deg)`,
+                filter: blurPx > 0.2 ? `blur(${blurPx.toFixed(2)}px)` : undefined,
+              }}
+            >
+              {node.text}
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 export function LyricStage({
@@ -87,125 +349,10 @@ export function LyricStage({
   }
 
   return (
-    <div className="lyric-stage" aria-live="polite">
-      {lastExiting && (
-        <div
-          key={`exit-${lastExiting.line.id}`}
-          className="lyric-line lyric-line-exiting"
-          style={
-            reducedMotion
-              ? {
-                  opacity: 1 - easeOutCubic(lastExiting.progress),
-                }
-              : {
-                  opacity: 1 - easeOutCubic(lastExiting.progress),
-                  transform: `translate3d(0, ${-6 - easeOutCubic(lastExiting.progress) * 34}px, 0) scale(${
-                    1 + easeOutCubic(lastExiting.progress) * 0.025
-                  })`,
-                  filter: `blur(${easeOutCubic(lastExiting.progress) * 7}px)`,
-                }
-          }
-        >
-          {lastExiting.line.text}
-        </div>
-      )}
-
-      {activeLine && (
-        <div
-          key={`active-${activeLine.id}`}
-          className="lyric-line lyric-line-active"
-          style={
-            reducedMotion
-              ? undefined
-              : (() => {
-                  const span = Math.max(0.6, activeLine.endTime - activeLine.startTime);
-                  const life = Math.min(1, Math.max(0, (clockTime - activeLine.startTime) / span));
-                  const driftY = 4 - life * 10;
-                  return {
-                    transform: `translate3d(0, ${driftY.toFixed(2)}px, 0)`,
-                  };
-                })()
-          }
-        >
-          {reducedMotion ? (
-            <span>{activeLine.text}</span>
-          ) : (
-            (() => {
-              const chars = Array.from(activeLine.text);
-              const revealTimes = getCharRevealTimes(activeLine);
-
-              // Group into words so lines wrap cleanly at spaces on narrow screens
-              const segments: { chars: { ch: string; idx: number }[]; isSpace: boolean }[] = [];
-              let currentWord: { ch: string; idx: number }[] = [];
-
-              chars.forEach((ch, idx) => {
-                if (ch === ' ') {
-                  if (currentWord.length > 0) {
-                    segments.push({ chars: currentWord, isSpace: false });
-                    currentWord = [];
-                  }
-                  segments.push({ chars: [{ ch: ' ', idx }], isSpace: true });
-                } else {
-                  currentWord.push({ ch, idx });
-                }
-              });
-              if (currentWord.length > 0) {
-                segments.push({ chars: currentWord, isSpace: false });
-              }
-
-              return segments.map((seg, segIdx) => {
-                if (seg.isSpace) {
-                  return <span key={`sp-${segIdx}`}> </span>;
-                }
-
-                return (
-                  <span key={`w-${segIdx}`} className="lyric-word">
-                    {seg.chars.map(({ ch, idx }) => {
-                      const startT = revealTimes[idx] ?? activeLine.startTime;
-                      const rawP = (clockTime - startT) / CHAR_BLOOM_DURATION;
-
-                      if (rawP <= 0) {
-                        return (
-                          <span key={idx} className="lyric-char is-hidden" aria-hidden="true">
-                            {ch}
-                          </span>
-                        );
-                      }
-
-                      if (rawP >= 1) {
-                        return (
-                          <span key={idx} className="lyric-char is-settled">
-                            {ch}
-                          </span>
-                        );
-                      }
-
-                      const e = easeOutQuart(rawP);
-                      const blurPx = (1 - e) * 5.5;
-                      const yPx = (1 - e) * 7;
-                      const scale = 0.94 + e * 0.06;
-
-                      return (
-                        <span
-                          key={idx}
-                          className="lyric-char is-blooming"
-                          style={{
-                            opacity: e,
-                            transform: `translate3d(0, ${yPx.toFixed(2)}px, 0) scale(${scale.toFixed(3)})`,
-                            filter: blurPx > 0.2 ? `blur(${blurPx.toFixed(2)}px)` : undefined,
-                          }}
-                        >
-                          {ch}
-                        </span>
-                      );
-                    })}
-                  </span>
-                );
-              });
-            })()
-          )}
-        </div>
-      )}
+    <div className="lyric-stage lyric-stage-constellation" aria-live="polite">
+      {lastExiting &&
+        renderConstellation(lastExiting.line, clockTime, reducedMotion, lastExiting.progress)}
+      {activeLine && renderConstellation(activeLine, clockTime, reducedMotion, 0)}
     </div>
   );
 }
