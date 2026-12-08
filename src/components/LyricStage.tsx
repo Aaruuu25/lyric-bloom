@@ -136,13 +136,27 @@ function buildSmoothRibbonPath(points: { x: number; y: number }[]): string {
   return d;
 }
 
+const wordNodeCache = new Map<string, WordNode[]>();
+
+function getWordNodesCached(line: LyricLine): WordNode[] {
+  const key = `${line.id}:${line.startTime}:${line.endTime}:${line.text}`;
+  const cached = wordNodeCache.get(key);
+  if (cached) return cached;
+  const built = buildWordNodes(line);
+  if (wordNodeCache.size > 60) {
+    wordNodeCache.clear();
+  }
+  wordNodeCache.set(key, built);
+  return built;
+}
+
 function renderConstellation(
   line: LyricLine,
   clockTime: number,
   reducedMotion: boolean,
   exitProgress = 0
 ) {
-  const nodes = buildWordNodes(line);
+  const nodes = getWordNodesCached(line);
   if (nodes.length === 0) return null;
 
   const isExiting = exitProgress > 0;
@@ -185,7 +199,6 @@ function renderConstellation(
             1 +
             exitEased * 0.04
           ).toFixed(3)})`,
-          filter: `blur(${(exitEased * 7).toFixed(2)}px)`,
         }
     : {};
 
@@ -209,35 +222,34 @@ function renderConstellation(
             <stop offset="85%" stopColor="#fff3d1" stopOpacity="1" />
             <stop offset="100%" stopColor="#eab8c2" stopOpacity="0.9" />
           </linearGradient>
-          <filter id={`goldGlow-${line.id}`} x="-20%" y="-40%" width="140%" height="180%">
-            <feGaussianBlur stdDeviation="4.5" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
         </defs>
 
         {ribbonPath && (
           <>
-            {/* Soft outer golden aura */}
+            {/* Layered GPU-friendly golden aura (no CPU feGaussianBlur) */}
             <path
               d={ribbonPath}
               fill="none"
               stroke={`url(#goldGrad-${line.id})`}
-              strokeWidth="9"
+              strokeWidth="11"
               strokeLinecap="round"
-              opacity="0.2"
-              filter={`url(#goldGlow-${line.id})`}
+              opacity="0.12"
+            />
+            <path
+              d={ribbonPath}
+              fill="none"
+              stroke={`url(#goldGrad-${line.id})`}
+              strokeWidth="5.2"
+              strokeLinecap="round"
+              opacity="0.24"
             />
             {/* Core luminous golden ribbon */}
             <path
               d={ribbonPath}
               fill="none"
               stroke={`url(#goldGrad-${line.id})`}
-              strokeWidth="2.4"
+              strokeWidth="2.2"
               strokeLinecap="round"
-              filter={`url(#goldGlow-${line.id})`}
             />
           </>
         )}
@@ -288,7 +300,6 @@ function renderConstellation(
           const pt = coords[idx];
           const leftPct = (pt.x / VIEW_W) * 100;
           const topPct = (pt.y / VIEW_H) * 100;
-          const blurPx = reducedMotion ? 0 : (1 - Math.min(1, p * 1.25)) * 7;
           const yLift = reducedMotion ? 0 : (1 - e) * 16;
 
           return (
@@ -299,11 +310,10 @@ function renderConstellation(
                 left: `${leftPct.toFixed(2)}%`,
                 top: `${topPct.toFixed(2)}%`,
                 opacity: Math.min(1, p * 1.35),
-                transform: `translate(-50%, calc(-100% - 12px + ${yLift.toFixed(1)}px)) scale(${(
+                transform: `translate3d(-50%, calc(-100% - 12px + ${yLift.toFixed(1)}px), 0) scale(${(
                   0.84 +
                   e * 0.16
                 ).toFixed(3)}) rotate(${reducedMotion ? 0 : node.tiltDeg.toFixed(2)}deg)`,
-                filter: blurPx > 0.2 ? `blur(${blurPx.toFixed(2)}px)` : undefined,
               }}
             >
               {node.text}

@@ -4,6 +4,7 @@ import type { MoodTheme } from '../types/theme';
 interface FlowerCanvasProps {
   currentTime: number;
   duration: number;
+  isPlaying: boolean;
   theme: MoodTheme;
   reducedMotion: boolean;
   sampleBass: (clockTime: number) => number;
@@ -42,7 +43,6 @@ interface EdgeBloomSpec {
 }
 
 const EDGE_BLOOMS: EdgeBloomSpec[] = [
-  // Framing the top-left Now Playing card
   {
     baseX: () => 18,
     baseY: () => 0,
@@ -67,7 +67,6 @@ const EDGE_BLOOMS: EdgeBloomSpec[] = [
     swayPhase: 2.1,
     petalCount: 5,
   },
-  // Top-right balancing floral spray
   {
     baseX: (w) => w - 16,
     baseY: () => 0,
@@ -92,7 +91,6 @@ const EDGE_BLOOMS: EdgeBloomSpec[] = [
     swayPhase: 4.2,
     petalCount: 5,
   },
-  // Lower-left framing the Golden Ribbon lyrics
   {
     baseX: (w) => Math.max(12, w * 0.03),
     baseY: (h) => h,
@@ -117,7 +115,6 @@ const EDGE_BLOOMS: EdgeBloomSpec[] = [
     swayPhase: 5.1,
     petalCount: 5,
   },
-  // Lower-right framing the Golden Ribbon lyrics
   {
     baseX: (w) => Math.min(w - 12, w * 0.97),
     baseY: (h) => h,
@@ -143,6 +140,74 @@ const EDGE_BLOOMS: EdgeBloomSpec[] = [
     petalCount: 5,
   },
 ];
+
+interface PetalSprites {
+  outer: HTMLCanvasElement;
+  mid: HTMLCanvasElement;
+  inner: HTMLCanvasElement;
+  leaf: HTMLCanvasElement;
+}
+
+const SPRITE_W = 84;
+const SPRITE_H = 128;
+
+function createPetalSprite(colors: [string, string]): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = SPRITE_W;
+  c.height = SPRITE_H;
+  const g = c.getContext('2d');
+  if (!g) return c;
+
+  const cx = SPRITE_W / 2;
+  const baseY = SPRITE_H - 6;
+  const len = 112;
+  const w = 36;
+
+  g.translate(cx, baseY);
+
+  const grad = g.createLinearGradient(0, 0, 0, -len);
+  grad.addColorStop(0, colors[0]);
+  grad.addColorStop(1, colors[1]);
+
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.bezierCurveTo(-w, -len * 0.32, -w * 0.85, -len * 0.82, 0, -len);
+  g.bezierCurveTo(w * 0.85, -len * 0.82, w, -len * 0.32, 0, 0);
+  g.closePath();
+
+  g.fillStyle = grad;
+  g.fill();
+
+  g.strokeStyle = 'rgba(255, 248, 240, 0.16)';
+  g.lineWidth = 1.2;
+  g.stroke();
+
+  g.beginPath();
+  g.moveTo(0, -len * 0.12);
+  g.lineTo(0, -len * 0.78);
+  g.strokeStyle = 'rgba(255, 250, 245, 0.12)';
+  g.lineWidth = 1;
+  g.stroke();
+
+  return c;
+}
+
+function createLeafSprite(color: string): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 48;
+  c.height = 72;
+  const g = c.getContext('2d');
+  if (!g) return c;
+
+  g.translate(24, 68);
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.quadraticCurveTo(-18, -32, 0, -64);
+  g.quadraticCurveTo(18, -32, 0, 0);
+  g.fillStyle = color;
+  g.fill();
+  return c;
+}
 
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
@@ -176,77 +241,29 @@ function evalQuadBezier(
   ];
 }
 
-function drawPetal(
+function blitPetal(
   ctx: CanvasRenderingContext2D,
+  sprite: HTMLCanvasElement,
   length: number,
   width: number,
-  colors: [string, string],
   openAmount: number,
   alpha: number
 ) {
   if (length <= 1 || alpha <= 0.01) return;
+  const spread = 0.45 + openAmount * 0.55;
+  const scaleX = (width * spread) / 36;
+  const scaleY = length / 112;
 
   ctx.save();
   ctx.globalAlpha = alpha;
-
-  const grad = ctx.createLinearGradient(0, 0, 0, -length);
-  grad.addColorStop(0, colors[0]);
-  grad.addColorStop(1, colors[1]);
-
-  const spread = 0.45 + openAmount * 0.55;
-  const w = width * spread;
-
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.bezierCurveTo(-w, -length * 0.32, -w * 0.85, -length * 0.82, 0, -length);
-  ctx.bezierCurveTo(w * 0.85, -length * 0.82, w, -length * 0.32, 0, 0);
-  ctx.closePath();
-
-  ctx.fillStyle = grad;
-  ctx.fill();
-
-  // Delicate luminous edge & central vein
-  ctx.strokeStyle = 'rgba(255, 248, 240, 0.16)';
-  ctx.lineWidth = 0.8;
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(0, -length * 0.12);
-  ctx.lineTo(0, -length * 0.78);
-  ctx.strokeStyle = 'rgba(255, 250, 245, 0.12)';
-  ctx.lineWidth = 0.7;
-  ctx.stroke();
-
-  ctx.restore();
-}
-
-function drawLeaf(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  angle: number,
-  length: number,
-  color: string,
-  growth: number
-) {
-  if (growth <= 0.02) return;
-  const len = length * growth;
-  const wid = len * 0.34;
-
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.quadraticCurveTo(-wid, -len * 0.5, 0, -len);
-  ctx.quadraticCurveTo(wid, -len * 0.5, 0, 0);
-  ctx.fillStyle = color;
-  ctx.fill();
+  ctx.scale(scaleX, scaleY);
+  ctx.drawImage(sprite, -SPRITE_W / 2, -(SPRITE_H - 6));
   ctx.restore();
 }
 
 function drawStemAndFlower(
   ctx: CanvasRenderingContext2D,
+  sprites: PetalSprites,
   baseX: number,
   baseY: number,
   tipX: number,
@@ -267,10 +284,8 @@ function drawStemAndFlower(
   const cpX = (baseX + swayedTipX) * 0.5 + curveOffsetX;
   const cpY = (baseY + tipY) * 0.52;
 
-  // Draw partial stem up to stemGrow
-  const steps = 18;
+  const steps = 12;
   const maxStep = Math.max(1, Math.floor(steps * stemGrow));
-  ctx.save();
   ctx.beginPath();
   ctx.moveTo(baseX, baseY);
   let headPos: [number, number] = [baseX, baseY];
@@ -283,20 +298,28 @@ function drawStemAndFlower(
   ctx.lineWidth = (isMain ? 3.2 : 2.0) * headScale;
   ctx.lineCap = 'round';
   ctx.stroke();
-  ctx.restore();
 
-  // Leaves along the stem
   const leafGrow = easeOutCubic(rangeProgress(flowerProgress, 0.1, 0.34));
-  if (leafGrow > 0.02) {
+  if (leafGrow > 0.04) {
     const [lx1, ly1] = evalQuadBezier([baseX, baseY], [cpX, cpY], [swayedTipX, tipY], 0.42);
-    drawLeaf(ctx, lx1, ly1, -0.78, 36 * headScale, theme.leafColor, leafGrow);
+    ctx.save();
+    ctx.translate(lx1, ly1);
+    ctx.rotate(-0.78);
+    ctx.scale(headScale * leafGrow * 0.65, headScale * leafGrow * 0.65);
+    ctx.drawImage(sprites.leaf, -24, -68);
+    ctx.restore();
+
     if (isMain) {
       const [lx2, ly2] = evalQuadBezier([baseX, baseY], [cpX, cpY], [swayedTipX, tipY], 0.62);
-      drawLeaf(ctx, lx2, ly2, 0.72, 30 * headScale, theme.leafColor, leafGrow);
+      ctx.save();
+      ctx.translate(lx2, ly2);
+      ctx.rotate(0.72);
+      ctx.scale(headScale * leafGrow * 0.55, headScale * leafGrow * 0.55);
+      ctx.drawImage(sprites.leaf, -24, -68);
+      ctx.restore();
     }
   }
 
-  // Bud & Bloom at headPos
   const budGrow = easeOutCubic(rangeProgress(flowerProgress, 0.16, 0.34));
   if (budGrow <= 0.02) return;
 
@@ -307,42 +330,25 @@ function drawStemAndFlower(
   ctx.translate(hx, hy);
   ctx.scale(headScale * bassScale, headScale * bassScale);
 
-  // Soft core aura
-  const auraAlpha = 0.25 + rangeProgress(flowerProgress, 0.25, 0.9) * 0.45 + bass * 0.2;
-  const auraR = (isMain ? 74 : 46) * (0.4 + budGrow * 0.6);
-  const aura = ctx.createRadialGradient(0, -12, 2, 0, -12, auraR);
-  aura.addColorStop(0, theme.coreGlow);
-  aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = aura;
-  ctx.globalAlpha = auraAlpha;
-  ctx.beginPath();
-  ctx.arc(0, -12, auraR, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 1;
-
-  // Bud silhouette before outer petals unfold
   const budFade = 1 - rangeProgress(flowerProgress, 0.35, 0.58) * 0.65;
   if (budFade > 0.05) {
-    drawPetal(ctx, 26 * budGrow, 12 * budGrow, theme.outerPetal, 0.15, budFade * 0.9);
+    blitPetal(ctx, sprites.outer, 26 * budGrow, 12 * budGrow, 0.15, budFade * 0.9);
   }
 
-  // Layer 1: Outer petals
   const outerOpen = easeInOutSine(rangeProgress(flowerProgress, 0.26, 0.62));
   if (outerOpen > 0.01) {
     const outerLen = (isMain ? 76 : 54) * (0.35 + outerOpen * 0.65);
     const outerWid = (isMain ? 30 : 22) * (0.4 + outerOpen * 0.6);
     for (let i = 0; i < petalCount; i++) {
       const baseAngle = (i / petalCount) * Math.PI * 2;
-      // Unfold from upward cluster into radial bloom
-      const angle = baseAngle * (0.25 + outerOpen * 0.75) + (swayOffset * 0.004);
+      const angle = baseAngle * (0.25 + outerOpen * 0.75) + swayOffset * 0.004;
       ctx.save();
       ctx.rotate(angle);
-      drawPetal(ctx, outerLen, outerWid, theme.outerPetal, outerOpen, 0.88);
+      blitPetal(ctx, sprites.outer, outerLen, outerWid, outerOpen, 0.88);
       ctx.restore();
     }
   }
 
-  // Layer 2: Mid petals
   const midOpen = easeInOutSine(rangeProgress(flowerProgress, 0.44, 0.78));
   if (midOpen > 0.01) {
     const midCount = petalCount + 1;
@@ -353,12 +359,11 @@ function drawStemAndFlower(
       const angle = baseAngle * (0.2 + midOpen * 0.8);
       ctx.save();
       ctx.rotate(angle);
-      drawPetal(ctx, midLen, midWid, theme.midPetal, midOpen, 0.92);
+      blitPetal(ctx, sprites.mid, midLen, midWid, midOpen, 0.92);
       ctx.restore();
     }
   }
 
-  // Layer 3: Inner heart petals (main flower + larger companions)
   const innerOpen = easeInOutSine(rangeProgress(flowerProgress, 0.64, 0.94));
   if (innerOpen > 0.01) {
     const innerCount = isMain ? 6 : 4;
@@ -369,29 +374,27 @@ function drawStemAndFlower(
       const angle = baseAngle * (0.15 + innerOpen * 0.85);
       ctx.save();
       ctx.rotate(angle);
-      drawPetal(ctx, innerLen, innerWid, theme.innerPetal, innerOpen, 0.95);
+      blitPetal(ctx, sprites.inner, innerLen, innerWid, innerOpen, 0.95);
       ctx.restore();
     }
   }
 
-  // Golden stamens / center crown
   const stamenOpen = easeOutCubic(rangeProgress(flowerProgress, 0.52, 0.9));
   if (stamenOpen > 0.02) {
     const dots = isMain ? 9 : 5;
+    ctx.fillStyle = theme.stamenColor;
+    ctx.globalAlpha = stamenOpen * 0.9;
     for (let i = 0; i < dots; i++) {
       const a = (i / dots) * Math.PI * 2;
       const r = (isMain ? 10 : 6) * stamenOpen * (1 + bass * 0.18);
       ctx.beginPath();
       ctx.arc(Math.cos(a) * r, Math.sin(a) * r, isMain ? 2.1 : 1.5, 0, Math.PI * 2);
-      ctx.fillStyle = theme.stamenColor;
-      ctx.globalAlpha = stamenOpen * 0.9;
       ctx.fill();
     }
     ctx.beginPath();
     ctx.arc(0, 0, (isMain ? 4.5 : 3) * stamenOpen, 0, Math.PI * 2);
-    ctx.fillStyle = theme.stamenColor;
-    ctx.globalAlpha = stamenOpen;
     ctx.fill();
+    ctx.globalAlpha = 1;
   }
 
   ctx.restore();
@@ -399,30 +402,31 @@ function drawStemAndFlower(
 
 function drawDriftingPetals(
   ctx: CanvasRenderingContext2D,
+  sprite: HTMLCanvasElement,
   w: number,
   h: number,
   clockTime: number,
-  songProgress: number,
-  theme: MoodTheme
+  songProgress: number
 ) {
   if (songProgress < 0.28) return;
-  const activeCount = Math.min(8, Math.floor((songProgress - 0.25) * 11));
+  const activeCount = Math.min(7, Math.floor((songProgress - 0.25) * 10));
 
   for (let i = 0; i < activeCount; i++) {
     const cycle = 11 + (i % 4) * 2.5;
-    const t = ((clockTime + i * 2.17) % cycle) / cycle; // 0..1
+    const t = ((clockTime + i * 2.17) % cycle) / cycle;
     const startX = w * 0.5 + Math.sin(i * 2.3) * Math.min(w * 0.14, 90);
     const startY = h * 0.44 + Math.cos(i * 1.7) * 25;
 
-    const driftX = startX + (i % 2 === 0 ? 1 : -1) * (40 + i * 18) * t + Math.sin(t * 6 + i) * 26;
+    const driftX =
+      startX + (i % 2 === 0 ? 1 : -1) * (40 + i * 18) * t + Math.sin(t * 6 + i) * 26;
     const driftY = startY - 95 * t + Math.pow(t, 1.5) * 140;
-    const alpha = Math.sin(t * Math.PI) * 0.55;
+    const alpha = Math.sin(t * Math.PI) * 0.52;
     const rot = t * 3.4 + i;
 
     ctx.save();
     ctx.translate(driftX, driftY);
     ctx.rotate(rot);
-    drawPetal(ctx, 18, 8, theme.midPetal, 0.8, alpha);
+    blitPetal(ctx, sprite, 18, 8, 0.8, alpha);
     ctx.restore();
   }
 }
@@ -430,13 +434,15 @@ function drawDriftingPetals(
 export function FlowerCanvas({
   currentTime,
   duration,
+  isPlaying,
   theme,
   reducedMotion,
   sampleBass,
 }: FlowerCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const stateRef = useRef({ currentTime, duration, theme, reducedMotion, sampleBass });
-  stateRef.current = { currentTime, duration, theme, reducedMotion, sampleBass };
+  const spritesRef = useRef<{ themeId: string; sprites: PetalSprites } | null>(null);
+  const stateRef = useRef({ currentTime, duration, isPlaying, theme, reducedMotion, sampleBass });
+  stateRef.current = { currentTime, duration, isPlaying, theme, reducedMotion, sampleBass };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -444,23 +450,21 @@ export function FlowerCanvas({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let rafId = 0;
-
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${h}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const getSprites = (th: MoodTheme): PetalSprites => {
+      if (spritesRef.current?.themeId === th.id) {
+        return spritesRef.current.sprites;
+      }
+      const sprites: PetalSprites = {
+        outer: createPetalSprite(th.outerPetal),
+        mid: createPetalSprite(th.midPetal),
+        inner: createPetalSprite(th.innerPetal),
+        leaf: createLeafSprite(th.leafColor),
+      };
+      spritesRef.current = { themeId: th.id, sprites };
+      return sprites;
     };
 
-    resize();
-    window.addEventListener('resize', resize);
-
-    const render = () => {
+    const drawFrame = () => {
       const { currentTime: t, duration: dur, theme: th, reducedMotion: rm, sampleBass: sb } =
         stateRef.current;
 
@@ -468,12 +472,11 @@ export function FlowerCanvas({
       const h = window.innerHeight;
       ctx.clearRect(0, 0, w, h);
 
+      const sprites = getSprites(th);
       const songProgress = dur > 0 ? clamp01(t / dur) : 0.35;
-      // Ensure a graceful minimum bud presence at t=0 so the centre feels alive immediately
       const mainProgress = Math.max(0.16, songProgress);
       const bass = rm ? 0 : sb(t);
 
-      // Center ambient mood glow behind flowers
       const centerX = w * 0.5;
       const centerY = h * 0.44;
       const glowR = Math.min(w, h) * (0.32 + bass * 0.05);
@@ -486,14 +489,15 @@ export function FlowerCanvas({
       const baseScale = Math.min(1.05, Math.max(0.68, Math.min(w, h) / 760));
       const baseY = h * 0.84;
 
-      // Companion blooms behind main flower
       for (const comp of COMPANIONS) {
         const compProg = rangeProgress(songProgress, comp.startAt, comp.endAt);
         if (compProg <= 0.01) continue;
         const sway = rm ? 0 : Math.sin(t * 0.85 + comp.swayPhase) * 9;
-        const spreadX = Math.min(w * Math.abs(comp.offsetXFactor), 185) * Math.sign(comp.offsetXFactor);
+        const spreadX =
+          Math.min(w * Math.abs(comp.offsetXFactor), 185) * Math.sign(comp.offsetXFactor);
         drawStemAndFlower(
           ctx,
+          sprites,
           centerX + spreadX * 0.25,
           baseY,
           centerX + spreadX,
@@ -509,15 +513,12 @@ export function FlowerCanvas({
         );
       }
 
-      // Edge & framing flowers around top tab, top-right, and lyrics ribbon
       for (const edge of EDGE_BLOOMS) {
-        const edgeProg = Math.max(
-          0.18,
-          rangeProgress(songProgress, edge.startAt, edge.endAt)
-        );
+        const edgeProg = Math.max(0.18, rangeProgress(songProgress, edge.startAt, edge.endAt));
         const sway = rm ? 0 : Math.sin(t * 0.75 + edge.swayPhase) * 6;
         drawStemAndFlower(
           ctx,
+          sprites,
           edge.baseX(w),
           edge.baseY(h),
           edge.tipX(w),
@@ -533,10 +534,10 @@ export function FlowerCanvas({
         );
       }
 
-      // Main centerpiece flower
       const mainSway = rm ? 0 : Math.sin(t * 0.7) * 7;
       drawStemAndFlower(
         ctx,
+        sprites,
         centerX,
         baseY,
         centerX,
@@ -552,13 +553,35 @@ export function FlowerCanvas({
       );
 
       if (!rm) {
-        drawDriftingPetals(ctx, w, h, t, songProgress, th);
+        drawDriftingPetals(ctx, sprites.mid, w, h, t, songProgress);
       }
-
-      rafId = requestAnimationFrame(render);
     };
 
-    rafId = requestAnimationFrame(render);
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawFrame();
+    };
+
+    resize();
+    window.addEventListener('resize', resize);
+
+    let rafId = 0;
+    let lastDraw = 0;
+    const loop = (now: number) => {
+      if (stateRef.current.isPlaying || now - lastDraw > 120) {
+        drawFrame();
+        lastDraw = now;
+      }
+      rafId = requestAnimationFrame(loop);
+    };
+    rafId = requestAnimationFrame(loop);
 
     return () => {
       cancelAnimationFrame(rafId);

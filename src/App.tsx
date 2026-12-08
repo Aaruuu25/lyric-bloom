@@ -286,6 +286,7 @@ export function App() {
       <FlowerCanvas
         currentTime={currentTime}
         duration={duration}
+        isPlaying={isPlaying}
         theme={MOOD_THEMES[themeId]}
         reducedMotion={reducedMotion}
         sampleBass={sampleBass}
