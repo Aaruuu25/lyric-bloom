@@ -96,6 +96,8 @@ export function App() {
   const { sampleBass } = useBassAnalyser(audioRef, mediaSource?.type ?? null, isPlaying);
 
   const activeVideoId = mediaSource?.type === 'youtube' ? mediaSource.videoId : null;
+  const activeVideoIdRef = useRef<string | null>(activeVideoId);
+  activeVideoIdRef.current = activeVideoId;
   const activeIsFavorite = isSongFavorite(activeVideoId);
 
   const nextSong = useMemo<SavedSong | null>(() => {
@@ -272,10 +274,14 @@ export function App() {
     },
     onRemoteTransport: (action, position) => {
       if (action === 'play') {
-        seek(position);
+        if (Math.abs(currentTime - position) > 0.45) {
+          seek(position);
+        }
         play();
       } else if (action === 'pause') {
-        seek(position);
+        if (Math.abs(currentTime - position) > 0.45) {
+          seek(position);
+        }
         pause();
       } else if (action === 'seek') {
         seek(position);
@@ -458,6 +464,17 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (lyricsOpen) setLyricsOpen(false);
+      else if (connectedOpen) setConnectedOpen(false);
+      else if (studioOpen) setStudioOpen(false);
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, [lyricsOpen, connectedOpen, studioOpen]);
+
+  useEffect(() => {
     if (studioOpen || connectedOpen || lyricsOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
@@ -523,6 +540,7 @@ export function App() {
     newLrcText: string,
     parsedLines: LyricLine[]
   ) => {
+    if (activeVideoIdRef.current !== videoId) return;
     setMeta(updatedMeta);
     setLrcText(newLrcText);
     setLines(parsedLines);
@@ -574,6 +592,7 @@ export function App() {
       lrcText,
       offsetSec,
       themeId,
+      flowerId,
     });
     refreshLibrary();
   };
@@ -607,6 +626,7 @@ export function App() {
       lrcText: song.lrcText,
       offsetSec: song.offsetSec,
       themeId: song.themeId,
+      flowerId: song.flowerId,
     });
     refreshLibrary();
   };
@@ -637,6 +657,11 @@ export function App() {
         title: parsedMeta.title ?? prev.title,
         artist: parsedMeta.artist ?? prev.artist,
       }));
+    }
+    if (activeVideoId) {
+      updateSavedSongSettings(activeVideoId, { lrcText: newLrcText });
+      refreshLibrary();
+      window.setTimeout(() => room.broadcastTrackChange(), 50);
     }
     seek(0);
     play();

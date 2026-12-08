@@ -111,6 +111,7 @@ export function toggleFavoriteSong(entry: {
   lrcText: string;
   offsetSec: number;
   themeId: MoodThemeId;
+  flowerId?: FlowerSpeciesId;
 }): boolean {
   const now = Date.now();
   const id = `yt:${entry.videoId}`;
@@ -119,6 +120,7 @@ export function toggleFavoriteSong(entry: {
 
   if (existing) {
     existing.isFavorite = !existing.isFavorite;
+    if (entry.flowerId) existing.flowerId = entry.flowerId;
     writeRawLibrary(items);
     return existing.isFavorite;
   }
@@ -131,6 +133,7 @@ export function toggleFavoriteSong(entry: {
     lrcText: entry.lrcText,
     offsetSec: entry.offsetSec,
     themeId: entry.themeId,
+    flowerId: entry.flowerId,
     playedAt: now,
     isFavorite: true,
   };

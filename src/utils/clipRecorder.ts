@@ -173,14 +173,19 @@ export function startClipRecording({
   }
 
   const stream = outCanvas.captureStream(30);
-  const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-    ? 'video/webm;codecs=vp9'
-    : 'video/webm';
+  const candidates = ['video/webm;codecs=vp9', 'video/webm', 'video/mp4'];
+  const mimeType = candidates.find((t) => MediaRecorder.isTypeSupported(t));
 
-  const recorder = new MediaRecorder(stream, {
-    mimeType,
-    videoBitsPerSecond: 3_500_000,
-  });
+  let recorder: MediaRecorder;
+  try {
+    recorder = mimeType
+      ? new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 3_500_000 })
+      : new MediaRecorder(stream);
+  } catch (err) {
+    stream.getTracks().forEach((t) => t.stop());
+    onFinish(null, err instanceof Error ? err.message : 'Recording not supported in this browser.');
+    return null;
+  }
 
   const chunks: BlobPart[] = [];
   recorder.ondataavailable = (e) => {
@@ -192,7 +197,7 @@ export function startClipRecording({
 
   recorder.onstop = () => {
     cancelAnimationFrame(rafId);
-    const blob = new Blob(chunks, { type: mimeType });
+    const blob = new Blob(chunks, { type: recorder.mimeType || mimeType || 'video/webm' });
     onFinish(blob);
   };
 
