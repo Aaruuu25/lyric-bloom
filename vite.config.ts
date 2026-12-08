@@ -1,6 +1,38 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { searchYouTube } from './api/youtube-search';
+
+function youtubeDevApiPlugin(): Plugin {
+  return {
+    name: 'youtube-dev-api',
+    configureServer(server) {
+      server.middlewares.use('/api/youtube-search', async (req, res) => {
+        const url = new URL(req.url ?? '/', 'http://localhost');
+        const q = url.searchParams.get('q') ?? '';
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        if (!q.trim()) {
+          res.statusCode = 400;
+          res.end(JSON.stringify({ error: 'Missing query parameter q' }));
+          return;
+        }
+        try {
+          const items = await searchYouTube(q);
+          res.statusCode = 200;
+          res.end(JSON.stringify({ items }));
+        } catch (err) {
+          res.statusCode = 502;
+          res.end(
+            JSON.stringify({
+              error: err instanceof Error ? err.message : 'YouTube search failed',
+              items: [],
+            })
+          );
+        }
+      });
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), youtubeDevApiPlugin()],
 });

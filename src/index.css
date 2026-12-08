@@ -310,20 +310,332 @@ body,
 
 .lyric-line-active {
   position: relative;
+  will-change: transform;
 }
 
-.lyric-untyped {
+.lyric-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.lyric-char {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
+.lyric-char.is-hidden {
   opacity: 0;
 }
 
-.lyric-caret {
-  display: inline-block;
-  width: 1.5px;
-  height: 0.86em;
-  margin-left: 2px;
-  vertical-align: -0.08em;
-  background: rgba(247, 240, 230, 0.78);
-  box-shadow: 0 0 10px rgba(247, 240, 230, 0.65);
+.lyric-char.is-blooming {
+  text-shadow:
+    0 0 28px rgba(250, 224, 198, 0.72),
+    0 0 54px rgba(234, 184, 194, 0.38);
+}
+
+.lyric-char.is-settled {
+  opacity: 1;
+}
+
+/* YouTube hidden player host (must stay non-zero & rendered for IFrame API) */
+.yt-hidden-host {
+  position: fixed;
+  left: -9999px;
+  top: -9999px;
+  width: 240px;
+  height: 135px;
+  opacity: 0.001;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.bg-cover-wash {
+  position: absolute;
+  inset: -60px;
+  z-index: 0;
+  background-size: cover;
+  background-position: center;
+  filter: blur(85px) saturate(1.25);
+  opacity: 0.16;
+  pointer-events: none;
+  transition: background-image 1s ease, opacity 1s ease;
+}
+
+.center-start-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.center-search-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(247, 240, 230, 0.12);
+  background: rgba(14, 16, 28, 0.42);
+  color: var(--warm-muted);
+  font-size: 0.8rem;
+  backdrop-filter: blur(10px);
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.center-search-hint:hover {
+  color: var(--warm-white);
+  border-color: rgba(234, 184, 194, 0.35);
+  background: rgba(22, 24, 42, 0.6);
+}
+
+.center-buffering-pill,
+.center-error-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(14, 16, 28, 0.72);
+  border: 1px solid rgba(247, 240, 230, 0.16);
+  color: var(--warm-white);
+  font-size: 0.84rem;
+  backdrop-filter: blur(12px);
+}
+
+.center-error-pill button {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(234, 184, 194, 0.4);
+  background: rgba(234, 184, 194, 0.16);
+  color: var(--warm-white);
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+
+/* YouTube Search Tab in Studio */
+.studio-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.yt-search-form {
+  display: flex;
+  gap: 8px;
+}
+
+.yt-search-input-wrap {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.yt-search-icon {
+  position: absolute;
+  left: 11px;
+  color: var(--warm-muted);
+  pointer-events: none;
+}
+
+.yt-search-input-wrap input {
+  width: 100%;
+  padding: 9px 12px 9px 34px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(5, 6, 12, 0.65);
+  color: var(--warm-white);
+  font-size: 0.85rem;
+  outline: none;
+}
+
+.yt-search-input-wrap input:focus {
+  border-color: rgba(234, 184, 194, 0.55);
+}
+
+.yt-status-msg {
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: rgba(234, 184, 194, 0.1);
+  border: 1px solid rgba(234, 184, 194, 0.24);
+  font-size: 0.8rem;
+  color: var(--warm-white);
+}
+
+.yt-status-msg.is-error {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.yt-section-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--warm-muted);
+  margin-bottom: 6px;
+}
+
+.yt-alt-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.yt-alt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--warm-white);
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+
+.yt-alt-chip:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.yt-alt-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(234, 184, 194, 0.2);
+  color: var(--accent-petal);
+  font-size: 0.68rem;
+}
+
+.yt-results-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 290px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.yt-result-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 7px 10px 7px 7px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--warm-white);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.yt-result-card:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(234, 184, 194, 0.36);
+}
+
+.yt-result-card:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.yt-thumb {
+  position: relative;
+  width: 78px;
+  height: 44px;
+  border-radius: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.yt-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.yt-duration {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.78);
+  color: #fff;
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.yt-result-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.yt-result-title {
+  font-size: 0.83rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yt-result-channel {
+  font-size: 0.73rem;
+  color: var(--warm-muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yt-result-action {
+  color: var(--warm-muted);
+  flex-shrink: 0;
+}
+
+.yt-empty-hint {
+  padding: 22px 12px;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--warm-muted);
+  line-height: 1.55;
+}
+
+.studio-offset-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.8rem;
+  color: var(--warm-muted);
+}
+
+.studio-offset-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-offset-val {
+  min-width: 44px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--warm-white);
+}
+
+.spin {
+  animation: spinAnim 0.9s linear infinite;
+}
+
+@keyframes spinAnim {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* Bottom Controls */

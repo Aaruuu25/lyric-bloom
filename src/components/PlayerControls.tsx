@@ -1,4 +1,4 @@
-import { Maximize2, Minimize2, Pause, Play, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { Maximize2, Minimize2, Pause, Play, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
 
 interface PlayerControlsProps {
   visible: boolean;
@@ -7,11 +7,12 @@ interface PlayerControlsProps {
   duration: number;
   isFullscreen: boolean;
   reducedMotion: boolean;
-  hasAudio: boolean;
+  hasMedia: boolean;
   onTogglePlay: () => void;
   onSeek: (time: number) => void;
   onToggleFullscreen: () => void;
   onToggleReducedMotion: () => void;
+  onOpenSearch: () => void;
   onOpenStudio: () => void;
 }
 
@@ -29,11 +30,12 @@ export function PlayerControls({
   duration,
   isFullscreen,
   reducedMotion,
-  hasAudio,
+  hasMedia,
   onTogglePlay,
   onSeek,
   onToggleFullscreen,
   onToggleReducedMotion,
+  onOpenSearch,
   onOpenStudio,
 }: PlayerControlsProps) {
   const maxDur = duration > 0 ? duration : 1;
@@ -50,7 +52,7 @@ export function PlayerControls({
           type="button"
           className="ctrl-btn ctrl-btn-primary"
           onClick={onTogglePlay}
-          disabled={!hasAudio}
+          disabled={!hasMedia}
           aria-label={isPlaying ? 'Pause' : 'Play'}
           title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
         >
@@ -69,7 +71,7 @@ export function PlayerControls({
             max={maxDur}
             step={0.05}
             value={Math.min(currentTime, maxDur)}
-            disabled={!hasAudio || duration <= 0}
+            disabled={!hasMedia || duration <= 0}
             onChange={(e) => onSeek(parseFloat(e.target.value))}
             aria-label="Seek timeline"
             style={{
@@ -86,6 +88,16 @@ export function PlayerControls({
 
         <button
           type="button"
+          className="ctrl-btn"
+          onClick={onOpenSearch}
+          aria-label="Search YouTube songs"
+          title="Search YouTube"
+        >
+          <Search size={16} />
+        </button>
+
+        <button
+          type="button"
           className={`ctrl-btn ${reducedMotion ? 'is-active' : ''}`}
           onClick={onToggleReducedMotion}
           aria-label={reducedMotion ? 'Disable reduced motion' : 'Enable reduced motion'}
@@ -99,7 +111,7 @@ export function PlayerControls({
           className="ctrl-btn"
           onClick={onOpenStudio}
           aria-label="Upload audio and edit lyrics"
-          title="Audio, Lyrics & Tap-Along"
+          title="Files, Lyrics & Tap-Along"
         >
           <SlidersHorizontal size={16} />
         </button>

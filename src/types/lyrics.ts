@@ -23,3 +23,22 @@ export interface ParsedLrc {
   lines: LyricLine[];
   meta: Partial<TrackMeta>;
 }
+
+export interface YouTubeSearchResult {
+  videoId: string;
+  title: string;
+  channel: string;
+  durationSec: number;
+  durationText: string;
+  thumbnailUrl: string;
+}
+
+export interface LyricMatch {
+  id: number;
+  trackName: string;
+  artistName: string;
+  albumName: string;
+  duration: number;
+  syncedLyrics: string | null;
+  plainLyrics: string | null;
+}

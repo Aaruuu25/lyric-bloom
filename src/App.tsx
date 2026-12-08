@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Search } from 'lucide-react';
 import { LyricStage } from './components/LyricStage';
 import { NowPlayingCard } from './components/NowPlayingCard';
 import { PlayerControls } from './components/PlayerControls';
-import { TrackStudioModal } from './components/TrackStudioModal';
-import { useAudioClock } from './hooks/useAudioClock';
+import { type StudioTab, TrackStudioModal } from './components/TrackStudioModal';
 import { useIdleVisibility } from './hooks/useIdleVisibility';
+import { type MediaSource, useMediaClock } from './hooks/useMediaClock';
 import type { LyricLine, TrackMeta } from './types/lyrics';
 import { generateDemoTrack } from './utils/demoAudio';
 import { parseLrc } from './utils/lrcParser';
@@ -13,9 +14,10 @@ export function App() {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const objectUrlsRef = useRef<string[]>([]);
 
-  const [audioSrc, setAudioSrc] = useState<string | null>(null);
+  const [mediaSource, setMediaSource] = useState<MediaSource>(null);
   const [lrcText, setLrcText] = useState('');
   const [lines, setLines] = useState<LyricLine[]>([]);
+  const [offsetSec, setOffsetSec] = useState(0);
   const [meta, setMeta] = useState<TrackMeta>({
     title: 'Loading demo…',
     artist: 'Lumen & Moss',
@@ -23,6 +25,7 @@ export function App() {
   });
   const [isDemoReady, setIsDemoReady] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
+  const [studioTab, setStudioTab] = useState<StudioTab>('youtube');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined'
@@ -30,8 +33,19 @@ export function App() {
       : false
   );
 
-  const { audioRef, isPlaying, currentTime, duration, play, pause, togglePlay, seek } =
-    useAudioClock(audioSrc);
+  const {
+    audioRef,
+    ytContainerRef,
+    isPlaying,
+    isBuffering,
+    ytError,
+    currentTime,
+    duration,
+    play,
+    pause,
+    togglePlay,
+    seek,
+  } = useMediaClock(mediaSource);
 
   const controlsVisible = useIdleVisibility(isPlaying, studioOpen, 3000);
 
@@ -42,8 +56,9 @@ export function App() {
   const loadDemo = useCallback(async () => {
     const demo = await generateDemoTrack();
     registerObjectUrl(demo.audioUrl);
-    setAudioSrc(demo.audioUrl);
+    setMediaSource({ type: 'audio', src: demo.audioUrl });
     setLrcText(demo.lrcText);
+    setOffsetSec(0);
     const parsed = parseLrc(demo.lrcText, 38);
     setLines(parsed.lines);
     setMeta(demo.meta);
@@ -59,7 +74,6 @@ export function App() {
     };
   }, [loadDemo]);
 
-  // Re-parse LRC once real audio duration is known so final line endTime is accurate
   useEffect(() => {
     if (duration > 0 && lrcText) {
       setLines(parseLrc(lrcText, duration).lines);
@@ -82,7 +96,6 @@ export function App() {
     }
   }, []);
 
-  // Global keyboard shortcuts when studio modal is closed
   useEffect(() => {
     if (studioOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -110,7 +123,19 @@ export function App() {
   const handleUploadAudio = (file: File) => {
     const url = URL.createObjectURL(file);
     registerObjectUrl(url);
-    setAudioSrc(url);
+    setMediaSource({ type: 'audio', src: url });
+  };
+
+  const handleSelectYouTube = (
+    videoId: string,
+    newMeta: TrackMeta,
+    newLrcText: string,
+    parsedLines: LyricLine[]
+  ) => {
+    setMediaSource({ type: 'youtube', videoId });
+    setMeta(newMeta);
+    setLrcText(newLrcText);
+    setLines(parsedLines);
   };
 
   const handleApplyLrc = (
@@ -136,6 +161,11 @@ export function App() {
     await play();
   };
 
+  const openStudio = (tab: StudioTab) => {
+    setStudioTab(tab);
+    setStudioOpen(true);
+  };
+
   return (
     <div
       ref={stageRef}
@@ -144,9 +174,17 @@ export function App() {
       }`}
     >
       <audio ref={audioRef} preload="metadata" />
+      <div ref={ytContainerRef} className="yt-hidden-host" aria-hidden="true" />
 
       {/* Atmospheric layers */}
       <div className="bg-midnight" aria-hidden="true" />
+      {meta.coverUrl && (
+        <div
+          className="bg-cover-wash"
+          style={{ backgroundImage: `url("${meta.coverUrl}")` }}
+          aria-hidden="true"
+        />
+      )}
       <div className="bg-center-aura" aria-hidden="true" />
       <div className="bg-film-grain" aria-hidden="true" />
       <div className="bg-vignette" aria-hidden="true" />
@@ -158,33 +196,58 @@ export function App() {
           currentTime={currentTime}
           duration={duration}
           controlsVisible={controlsVisible}
-          onEditClick={() => setStudioOpen(true)}
+          onEditClick={() => openStudio('files')}
         />
       </header>
 
-      {/* Centre stage (flowers will bloom here in Step 2) */}
+      {/* Centre stage */}
       <main className="stage-center" onClick={() => !studioOpen && togglePlay()}>
-        {!isPlaying && currentTime === 0 && isDemoReady && (
-          <button
-            type="button"
-            className="center-start-hint"
-            onClick={(e) => {
-              e.stopPropagation();
-              play();
-            }}
-          >
-            <span className="center-start-dot" aria-hidden="true" />
-            <span>Press to begin</span>
-          </button>
+        {ytError && (
+          <div className="center-error-pill" onClick={(e) => e.stopPropagation()}>
+            <span>{ytError}</span>
+            <button type="button" onClick={() => openStudio('youtube')}>
+              Pick another
+            </button>
+          </div>
+        )}
+
+        {!ytError && isBuffering && (
+          <div className="center-buffering-pill">Loading stream…</div>
+        )}
+
+        {!ytError && !isBuffering && !isPlaying && currentTime === 0 && isDemoReady && (
+          <div className="center-start-actions" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="center-start-hint"
+              onClick={() => play()}
+            >
+              <span className="center-start-dot" aria-hidden="true" />
+              <span>Press to begin</span>
+            </button>
+            <button
+              type="button"
+              className="center-search-hint"
+              onClick={() => openStudio('youtube')}
+            >
+              <Search size={14} />
+              <span>Search any song on YouTube</span>
+            </button>
+          </div>
         )}
       </main>
 
-      {/* Lower-third typing lyrics */}
+      {/* Lower-third cinematic lyrics */}
       <section className="stage-lower-third" aria-label="Lyrics">
-        <LyricStage lines={lines} currentTime={currentTime} reducedMotion={reducedMotion} />
+        <LyricStage
+          lines={lines}
+          currentTime={currentTime}
+          offsetSec={offsetSec}
+          reducedMotion={reducedMotion}
+        />
       </section>
 
-      {/* Bottom controls (fade out after 3 idle seconds) */}
+      {/* Bottom controls */}
       <footer className="stage-controls">
         <PlayerControls
           visible={controlsVisible}
@@ -193,26 +256,31 @@ export function App() {
           duration={duration}
           isFullscreen={isFullscreen}
           reducedMotion={reducedMotion}
-          hasAudio={Boolean(audioSrc)}
+          hasMedia={Boolean(mediaSource)}
           onTogglePlay={togglePlay}
           onSeek={seek}
           onToggleFullscreen={toggleFullscreen}
           onToggleReducedMotion={() => setReducedMotion((v) => !v)}
-          onOpenStudio={() => setStudioOpen(true)}
+          onOpenSearch={() => openStudio('youtube')}
+          onOpenStudio={() => openStudio('files')}
         />
       </footer>
 
       <TrackStudioModal
         isOpen={studioOpen}
+        initialTab={studioTab}
         onClose={() => setStudioOpen(false)}
         meta={meta}
         lrcText={lrcText}
+        offsetSec={offsetSec}
         currentTime={currentTime}
         duration={duration}
         isPlaying={isPlaying}
-        hasAudio={Boolean(audioSrc)}
+        hasMedia={Boolean(mediaSource)}
+        onChangeOffset={setOffsetSec}
         onUpdateMeta={setMeta}
         onUploadAudio={handleUploadAudio}
+        onSelectYouTube={handleSelectYouTube}
         onApplyLrc={handleApplyLrc}
         onLoadDemo={loadDemo}
         onPlayFromStart={handlePlayFromStart}

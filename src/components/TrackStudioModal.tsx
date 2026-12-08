@@ -3,35 +3,47 @@ import {
   Check,
   Download,
   ImagePlus,
+  Loader2,
   Music,
   Play,
   RotateCcw,
+  Search,
   Sparkles,
   Undo2,
   Upload,
   X,
 } from 'lucide-react';
-import type { LyricLine, TrackMeta } from '../types/lyrics';
+import type { LyricLine, LyricMatch, TrackMeta, YouTubeSearchResult } from '../types/lyrics';
 import { exportLrc, formatLrcTime, parseLrc } from '../utils/lrcParser';
+import { cleanTrackQuery, extractYouTubeVideoId, searchSyncedLyrics } from '../utils/lyricsSearch';
+
+export type StudioTab = 'youtube' | 'files' | 'tap';
 
 interface TrackStudioModalProps {
   isOpen: boolean;
+  initialTab?: StudioTab;
   onClose: () => void;
   meta: TrackMeta;
   lrcText: string;
+  offsetSec: number;
   currentTime: number;
   duration: number;
   isPlaying: boolean;
-  hasAudio: boolean;
+  hasMedia: boolean;
+  onChangeOffset: (offset: number) => void;
   onUpdateMeta: (meta: TrackMeta) => void;
   onUploadAudio: (file: File) => void;
+  onSelectYouTube: (
+    videoId: string,
+    meta: TrackMeta,
+    lrcText: string,
+    lines: LyricLine[]
+  ) => void;
   onApplyLrc: (lrcText: string, lines: LyricLine[], parsedMeta: Partial<TrackMeta>) => void;
   onLoadDemo: () => void;
   onPlayFromStart: () => Promise<void>;
   onPause: () => void;
 }
-
-type StudioTab = 'files' | 'tap';
 
 interface TappedEntry {
   text: string;
@@ -41,25 +53,38 @@ interface TappedEntry {
 
 export function TrackStudioModal({
   isOpen,
+  initialTab = 'youtube',
   onClose,
   meta,
   lrcText,
+  offsetSec,
   currentTime,
   duration,
   isPlaying,
-  hasAudio,
+  hasMedia,
+  onChangeOffset,
   onUpdateMeta,
   onUploadAudio,
+  onSelectYouTube,
   onApplyLrc,
   onLoadDemo,
   onPlayFromStart,
   onPause,
 }: TrackStudioModalProps) {
-  const [tab, setTab] = useState<StudioTab>('files');
+  const [tab, setTab] = useState<StudioTab>(initialTab);
   const [draftTitle, setDraftTitle] = useState(meta.title);
   const [draftArtist, setDraftArtist] = useState(meta.artist);
   const [draftCover, setDraftCover] = useState<string | null>(meta.coverUrl);
   const [draftLrc, setDraftLrc] = useState(lrcText);
+
+  // YouTube search state
+  const [ytQuery, setYtQuery] = useState('');
+  const [ytResults, setYtResults] = useState<YouTubeSearchResult[]>([]);
+  const [ytSearching, setYtSearching] = useState(false);
+  const [ytSearchError, setYtSearchError] = useState<string | null>(null);
+  const [loadingVideoId, setLoadingVideoId] = useState<string | null>(null);
+  const [lyricMatches, setLyricMatches] = useState<LyricMatch[]>([]);
+  const [lyricStatus, setLyricStatus] = useState<string | null>(null);
 
   // Tap-along state
   const [plainLyrics, setPlainLyrics] = useState(
@@ -71,12 +96,13 @@ export function TrackStudioModal({
 
   useEffect(() => {
     if (isOpen) {
+      setTab(initialTab);
       setDraftTitle(meta.title);
       setDraftArtist(meta.artist);
       setDraftCover(meta.coverUrl);
       setDraftLrc(lrcText);
     }
-  }, [isOpen, meta, lrcText]);
+  }, [isOpen, initialTab, meta, lrcText]);
 
   const plainLines = useMemo(
     () =>
@@ -114,7 +140,6 @@ export function TrackStudioModal({
     }
   };
 
-  // Keyboard shortcut during tap-along
   useEffect(() => {
     if (!isOpen || tab !== 'tap' || !isTapping) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -130,6 +155,108 @@ export function TrackStudioModal({
   });
 
   if (!isOpen) return null;
+
+  const handleYouTubeSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = ytQuery.trim();
+    if (!q) return;
+
+    // Support direct YouTube URL or 11-char ID
+    const directId = extractYouTubeVideoId(q);
+    if (directId) {
+      await handlePickYouTube({
+        videoId: directId,
+        title: draftTitle || 'YouTube Track',
+        channel: draftArtist || 'YouTube',
+        durationSec: 0,
+        durationText: '',
+        thumbnailUrl: `https://i.ytimg.com/vi/${directId}/hqdefault.jpg`,
+      });
+      return;
+    }
+
+    setYtSearching(true);
+    setYtSearchError(null);
+    try {
+      const resp = await fetch(`/api/youtube-search?q=${encodeURIComponent(q)}`);
+      const data = (await resp.json()) as { items?: YouTubeSearchResult[]; error?: string };
+      if (!resp.ok) {
+        throw new Error(data.error || 'Search failed');
+      }
+      setYtResults(data.items ?? []);
+      if ((data.items ?? []).length === 0) {
+        setYtSearchError('No embeddable videos found. Try another search term.');
+      }
+    } catch (err) {
+      setYtSearchError(err instanceof Error ? err.message : 'YouTube search failed');
+    } finally {
+      setYtSearching(false);
+    }
+  };
+
+  const handlePickYouTube = async (item: YouTubeSearchResult) => {
+    setLoadingVideoId(item.videoId);
+    setLyricStatus(null);
+    setLyricMatches([]);
+
+    const { artistGuess, titleGuess } = cleanTrackQuery(item.title, item.channel);
+    let chosenMeta: TrackMeta = {
+      title: titleGuess || item.title,
+      artist: artistGuess || item.channel,
+      coverUrl: item.thumbnailUrl,
+    };
+
+    let chosenLrc = '';
+    try {
+      const matches = await searchSyncedLyrics(item.title, item.channel, item.durationSec);
+      setLyricMatches(matches);
+
+      const synced = matches.find((m) => Boolean(m.syncedLyrics));
+      if (synced && synced.syncedLyrics) {
+        chosenLrc = synced.syncedLyrics;
+        chosenMeta = {
+          title: synced.trackName || chosenMeta.title,
+          artist: synced.artistName || chosenMeta.artist,
+          coverUrl: item.thumbnailUrl,
+        };
+        setLyricStatus(`Synced lyrics found (${synced.artistName} — ${synced.trackName})`);
+      } else if (matches[0]?.plainLyrics) {
+        setPlainLyrics(matches[0].plainLyrics);
+        setLyricStatus('Only unsynced lyrics found — switch to Tap-Along Timer to time them.');
+      } else {
+        setLyricStatus('No synced lyrics found on LRCLIB — you can paste or tap lyrics.');
+      }
+    } catch {
+      setLyricStatus('Could not fetch lyrics automatically — you can paste or tap lyrics.');
+    }
+
+    const parsed = parseLrc(chosenLrc, item.durationSec);
+    setDraftTitle(chosenMeta.title);
+    setDraftArtist(chosenMeta.artist);
+    setDraftCover(chosenMeta.coverUrl);
+    setDraftLrc(chosenLrc);
+    onChangeOffset(0);
+    onSelectYouTube(item.videoId, chosenMeta, chosenLrc, parsed.lines);
+    setLoadingVideoId(null);
+    if (chosenLrc) {
+      onClose();
+    }
+  };
+
+  const handleUseLyricMatch = (match: LyricMatch) => {
+    if (match.syncedLyrics) {
+      const parsed = parseLrc(match.syncedLyrics, duration);
+      setDraftLrc(match.syncedLyrics);
+      onApplyLrc(match.syncedLyrics, parsed.lines, {
+        title: match.trackName,
+        artist: match.artistName,
+      });
+      onClose();
+    } else if (match.plainLyrics) {
+      setPlainLyrics(match.plainLyrics);
+      setTab('tap');
+    }
+  };
 
   const handleAudioChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -170,7 +297,7 @@ export function TrackStudioModal({
   };
 
   const handleStartTapAlong = async () => {
-    if (plainLines.length === 0 || !hasAudio) return;
+    if (plainLines.length === 0 || !hasMedia) return;
     setTapped([]);
     setTapIndex(0);
     setIsTapping(true);
@@ -219,12 +346,18 @@ export function TrackStudioModal({
   };
 
   return (
-    <div className="studio-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label="Track and Lyrics Studio">
+    <div
+      className="studio-backdrop"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Song Search and Lyrics Studio"
+    >
       <div className="studio-modal" onClick={(e) => e.stopPropagation()}>
         <div className="studio-header">
           <div>
-            <h2>Track &amp; Lyrics</h2>
-            <p>Upload your audio and .lrc file, or tap along to time plain lyrics.</p>
+            <h2>Song &amp; Lyrics Studio</h2>
+            <p>Search any song on YouTube with auto-synced lyrics, or upload your own files.</p>
           </div>
           <button type="button" className="studio-close" onClick={onClose} aria-label="Close">
             <X size={18} />
@@ -232,6 +365,16 @@ export function TrackStudioModal({
         </div>
 
         <div className="studio-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'youtube'}
+            className={`studio-tab ${tab === 'youtube' ? 'is-active' : ''}`}
+            onClick={() => setTab('youtube')}
+          >
+            <Search size={14} />
+            <span>YouTube Search</span>
+          </button>
           <button
             type="button"
             role="tab"
@@ -248,11 +391,123 @@ export function TrackStudioModal({
             className={`studio-tab ${tab === 'tap' ? 'is-active' : ''}`}
             onClick={() => setTab('tap')}
           >
-            Tap-Along Timer
+            Tap-Along
           </button>
         </div>
 
-        {tab === 'files' ? (
+        {tab === 'youtube' ? (
+          <div className="studio-body">
+            <form className="yt-search-form" onSubmit={handleYouTubeSearch}>
+              <div className="yt-search-input-wrap">
+                <Search size={16} className="yt-search-icon" />
+                <input
+                  type="text"
+                  value={ytQuery}
+                  onChange={(e) => setYtQuery(e.target.value)}
+                  placeholder="Search song & artist (e.g. Midnight City M83) or paste YouTube URL..."
+                  autoFocus
+                />
+              </div>
+              <button
+                type="submit"
+                className="studio-btn-primary"
+                disabled={ytSearching || !ytQuery.trim()}
+              >
+                {ytSearching ? <Loader2 size={15} className="spin" /> : <Search size={15} />}
+                <span>Search</span>
+              </button>
+            </form>
+
+            {ytSearchError && <div className="yt-status-msg is-error">{ytSearchError}</div>}
+            {lyricStatus && <div className="yt-status-msg">{lyricStatus}</div>}
+
+            {lyricMatches.length > 0 && (
+              <div className="yt-lyric-alts">
+                <div className="yt-section-label">Available Lyric Matches</div>
+                <div className="yt-alt-list">
+                  {lyricMatches.slice(0, 4).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className="yt-alt-chip"
+                      onClick={() => handleUseLyricMatch(m)}
+                    >
+                      <span>
+                        {m.artistName} — {m.trackName}
+                      </span>
+                      <span className="yt-alt-badge">
+                        {m.syncedLyrics ? 'Synced' : 'Plain'}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="yt-results-list">
+              {ytResults.map((item) => {
+                const isBusy = loadingVideoId === item.videoId;
+                return (
+                  <button
+                    key={item.videoId}
+                    type="button"
+                    className="yt-result-card"
+                    disabled={loadingVideoId !== null}
+                    onClick={() => handlePickYouTube(item)}
+                  >
+                    <div className="yt-thumb">
+                      <img src={item.thumbnailUrl} alt="" loading="lazy" />
+                      {item.durationText && (
+                        <span className="yt-duration">{item.durationText}</span>
+                      )}
+                    </div>
+                    <div className="yt-result-info">
+                      <div className="yt-result-title">{item.title}</div>
+                      <div className="yt-result-channel">{item.channel}</div>
+                    </div>
+                    <div className="yt-result-action">
+                      {isBusy ? (
+                        <Loader2 size={16} className="spin" />
+                      ) : (
+                        <Play size={16} fill="currentColor" />
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+
+              {!ytSearching && ytResults.length === 0 && !ytSearchError && (
+                <div className="yt-empty-hint">
+                  Search any song above. We&apos;ll stream the audio from YouTube and automatically
+                  fetch timed lyrics to animate on screen.
+                </div>
+              )}
+            </div>
+
+            <div className="studio-offset-bar">
+              <span>Lyric Sync Offset</span>
+              <div className="studio-offset-controls">
+                <button
+                  type="button"
+                  className="studio-btn-ghost"
+                  onClick={() => onChangeOffset(Number((offsetSec - 0.5).toFixed(2)))}
+                >
+                  -0.5s
+                </button>
+                <span className="studio-offset-val">
+                  {offsetSec > 0 ? `+${offsetSec.toFixed(1)}s` : `${offsetSec.toFixed(1)}s`}
+                </span>
+                <button
+                  type="button"
+                  className="studio-btn-ghost"
+                  onClick={() => onChangeOffset(Number((offsetSec + 0.5).toFixed(2)))}
+                >
+                  +0.5s
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : tab === 'files' ? (
           <div className="studio-body">
             <div className="studio-upload-row">
               <label className="studio-file-btn">
@@ -318,10 +573,10 @@ export function TrackStudioModal({
             <label className="studio-field">
               <span>Timed Lyrics (.lrc)</span>
               <textarea
-                rows={7}
+                rows={6}
                 value={draftLrc}
                 onChange={(e) => setDraftLrc(e.target.value)}
-                placeholder="[00:04.00]Paste .lrc timestamps here, or use Tap-Along Timer..."
+                placeholder="[00:04.00]Paste .lrc timestamps here, or use Tap-Along..."
                 spellCheck={false}
               />
             </label>
@@ -364,7 +619,7 @@ export function TrackStudioModal({
                   />
                 </label>
                 <p className="studio-hint">
-                  Press <strong>Start Tap-Along</strong> to play the current audio from the start.
+                  Press <strong>Start Tap-Along</strong> to play the current track from the start.
                   Tap the button (or press <kbd>Space</kbd>) right as each line begins.
                 </p>
                 <div className="studio-footer">
@@ -372,7 +627,7 @@ export function TrackStudioModal({
                   <button
                     type="button"
                     className="studio-btn-primary"
-                    disabled={plainLines.length === 0 || !hasAudio}
+                    disabled={plainLines.length === 0 || !hasMedia}
                     onClick={handleStartTapAlong}
                   >
                     <Play size={15} />
