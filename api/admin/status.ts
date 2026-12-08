@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { requireAdminAuth } from '../_auth';
+import { requireAdminAuth } from '../_auth.js';
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   const auth = await requireAdminAuth(req, res);

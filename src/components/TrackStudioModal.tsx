@@ -222,7 +222,17 @@ export function TrackStudioModal({
       const resp = await fetch(`/api/youtube-search?q=${encodeURIComponent(q)}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
-      const data = (await resp.json()) as { items?: YouTubeSearchResult[]; error?: string };
+      const rawText = await resp.text();
+      let data: { items?: YouTubeSearchResult[]; error?: string } = {};
+      try {
+        data = JSON.parse(rawText) as { items?: YouTubeSearchResult[]; error?: string };
+      } catch {
+        throw new Error(
+          resp.ok
+            ? 'Search service returned an invalid response.'
+            : `Search failed (HTTP ${resp.status}). Please try again.`
+        );
+      }
       if (!resp.ok) {
         throw new Error(data.error || 'Search failed');
       }

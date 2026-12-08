@@ -1,5 +1,4 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { verifyToken } from '@clerk/backend';
 
 export interface AuthContext {
   userId: string;
@@ -29,6 +28,7 @@ export async function verifyClerkRequest(req: IncomingMessage): Promise<AuthCont
   if (!token) return null;
 
   try {
+    const { verifyToken } = await import('@clerk/backend');
     const payload = await verifyToken(token, { secretKey });
     if (!payload.sub) return null;
     return {

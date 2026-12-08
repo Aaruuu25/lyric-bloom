@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { requireApiAuth } from './_auth';
+import { requireApiAuth } from './_auth.js';
 
 interface YouTubeItem {
   videoId: string;
@@ -19,6 +19,39 @@ function parseDurationText(text: string): number {
   if (parts.length === 2) return parts[0] * 60 + parts[1];
   if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
   return 0;
+}
+
+function extractBalancedJson(html: string, startBraceIdx: number): string | null {
+  if (startBraceIdx < 0 || html[startBraceIdx] !== '{') return null;
+  let depth = 0;
+  let inString = false;
+  let escape = false;
+
+  for (let i = startBraceIdx; i < html.length; i++) {
+    const ch = html[i];
+    if (inString) {
+      if (escape) {
+        escape = false;
+      } else if (ch === '\\') {
+        escape = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === '{') {
+      depth++;
+    } else if (ch === '}') {
+      depth--;
+      if (depth === 0) {
+        return html.slice(startBraceIdx, i + 1);
+      }
+    }
+  }
+  return null;
 }
 
 function extractVideosFromYtInitialData(data: unknown): YouTubeItem[] {
@@ -48,10 +81,10 @@ function extractVideosFromYtInitialData(data: unknown): YouTubeItem[] {
         const durationSec = durationText ? parseDurationText(durationText) : 0;
 
         const thumbs = (vr.thumbnail as { thumbnails?: { url?: string }[] } | undefined)?.thumbnails;
-        const rawThumb = thumbs?.[thumbs.length - 1]?.url ?? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+        const rawThumb =
+          thumbs?.[thumbs.length - 1]?.url ?? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
         const thumbnailUrl = rawThumb.startsWith('//') ? `https:${rawThumb}` : rawThumb;
 
-        // Skip livestreams (no duration)
         if (durationSec > 0) {
           seen.add(videoId);
           results.push({
@@ -76,6 +109,36 @@ function extractVideosFromYtInitialData(data: unknown): YouTubeItem[] {
   return results;
 }
 
+async function searchViaInnertube(query: string): Promise<YouTubeItem[]> {
+  const resp = await fetch('https://www.youtube.com/youtubei/v1/search?prettyPrint=false', {
+    method: 'POST',
+    signal: AbortSignal.timeout(6500),
+    headers: {
+      'Content-Type': 'application/json',
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    },
+    body: JSON.stringify({
+      context: {
+        client: {
+          clientName: 'WEB',
+          clientVersion: '2.20241126.01.00',
+          hl: 'en',
+          gl: 'US',
+        },
+      },
+      query,
+      params: 'EgIQAQ%3D%3D',
+    }),
+  });
+
+  if (!resp.ok) {
+    throw new Error(`Innertube returned HTTP ${resp.status}`);
+  }
+  const json = await resp.json();
+  return extractVideosFromYtInitialData(json);
+}
+
 export async function searchYouTube(query: string): Promise<YouTubeItem[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
@@ -90,7 +153,7 @@ export async function searchYouTube(query: string): Promise<YouTubeItem[]> {
     url.searchParams.set('q', trimmed);
     url.searchParams.set('key', apiKey);
 
-    const res = await fetch(url.toString());
+    const res = await fetch(url.toString(), { signal: AbortSignal.timeout(6500) });
     if (res.ok) {
       const json = (await res.json()) as {
         items?: {
@@ -118,6 +181,14 @@ export async function searchYouTube(query: string): Promise<YouTubeItem[]> {
     }
   }
 
+  // Primary: Innertube pure-JSON search endpoint
+  try {
+    const innertubeItems = await searchViaInnertube(trimmed);
+    if (innertubeItems.length > 0) return innertubeItems;
+  } catch {
+    // Fall back to HTML ytInitialData extraction
+  }
+
   const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(trimmed)}&sp=EgIQAQ%253D%253D`;
   const resp = await fetch(searchUrl, {
     signal: AbortSignal.timeout(6500),
@@ -133,21 +204,19 @@ export async function searchYouTube(query: string): Promise<YouTubeItem[]> {
   }
 
   const html = await resp.text();
-  const marker = 'var ytInitialData = ';
-  const startIdx = html.indexOf(marker);
-  if (startIdx === -1) {
-    throw new Error('Could not parse YouTube search results');
+  const markers = ['var ytInitialData = ', 'window["ytInitialData"] = '];
+  for (const marker of markers) {
+    const idx = html.indexOf(marker);
+    if (idx === -1) continue;
+    const braceIdx = html.indexOf('{', idx + marker.length);
+    const rawJson = extractBalancedJson(html, braceIdx);
+    if (rawJson) {
+      const parsed = JSON.parse(rawJson);
+      return extractVideosFromYtInitialData(parsed);
+    }
   }
 
-  const jsonStart = startIdx + marker.length;
-  const endIdx = html.indexOf(';</script>', jsonStart);
-  if (endIdx === -1) {
-    throw new Error('Could not locate end of YouTube search data');
-  }
-
-  const rawJson = html.slice(jsonStart, endIdx);
-  const parsed = JSON.parse(rawJson);
-  return extractVideosFromYtInitialData(parsed);
+  throw new Error('Could not parse YouTube search results');
 }
 
 const RATE_WINDOW_MS = 60_000;
@@ -174,31 +243,33 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
-  const auth = await requireApiAuth(req, res);
-  if (!auth) return;
-
-  if (!checkRateLimit(req)) {
-    res.statusCode = 429;
-    res.end(JSON.stringify({ error: 'Too many requests. Please slow down.', items: [] }));
-    return;
-  }
-
-  const url = new URL(req.url ?? '/', 'http://localhost');
-  const q = (url.searchParams.get('q') ?? '').trim();
-
-  if (!q || q.length > 160) {
-    res.statusCode = 400;
-    res.end(JSON.stringify({ error: 'Query must be between 1 and 160 characters.', items: [] }));
-    return;
-  }
-
   try {
+    const auth = await requireApiAuth(req, res);
+    if (!auth) return;
+
+    if (!checkRateLimit(req)) {
+      res.statusCode = 429;
+      res.end(JSON.stringify({ error: 'Too many requests. Please slow down.', items: [] }));
+      return;
+    }
+
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    const q = (url.searchParams.get('q') ?? '').trim();
+
+    if (!q || q.length > 160) {
+      res.statusCode = 400;
+      res.end(JSON.stringify({ error: 'Query must be between 1 and 160 characters.', items: [] }));
+      return;
+    }
+
     const items = await searchYouTube(q);
     res.statusCode = 200;
     res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
     res.end(JSON.stringify({ items }));
   } catch {
-    res.statusCode = 502;
-    res.end(JSON.stringify({ error: 'YouTube search temporarily unavailable.', items: [] }));
+    if (!res.writableEnded) {
+      res.statusCode = 502;
+      res.end(JSON.stringify({ error: 'YouTube search temporarily unavailable.', items: [] }));
+    }
   }
 }
