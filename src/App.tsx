@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Search } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Search, SkipForward, X } from 'lucide-react';
 import { ConnectedModal } from './components/ConnectedModal';
 import { FlowerCanvas } from './components/FlowerCanvas';
 import { LyricStage } from './components/LyricStage';
@@ -51,6 +51,8 @@ export function App() {
   const [themeId, setThemeId] = useState<MoodThemeId>('rose-dusk');
   const [flowerId, setFlowerId] = useState<FlowerSpeciesId>('rose-up');
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [autoPlayMode, setAutoPlayMode] = useState<'off' | 'queue' | 'shuffle'>('queue');
+  const [upNextDismissed, setUpNextDismissed] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [library, setLibrary] = useState<{ favorites: SavedSong[]; recents24h: SavedSong[] }>(() =>
     getLibrary()
@@ -65,6 +67,8 @@ export function App() {
       : false
   );
 
+  const onTrackEndedRef = useRef<() => void>(() => {});
+
   const {
     audioRef,
     ytContainerRef,
@@ -76,13 +80,35 @@ export function App() {
     play,
     pause,
     seek,
-  } = useMediaClock(mediaSource);
+  } = useMediaClock(mediaSource, () => onTrackEndedRef.current());
 
   const controlsVisible = useIdleVisibility(isPlaying, studioOpen || connectedOpen, 3000);
   const { sampleBass } = useBassAnalyser(audioRef, mediaSource?.type ?? null, isPlaying);
 
   const activeVideoId = mediaSource?.type === 'youtube' ? mediaSource.videoId : null;
   const activeIsFavorite = isSongFavorite(activeVideoId);
+
+  const nextSong = useMemo<SavedSong | null>(() => {
+    if (autoPlayMode === 'off') return null;
+    const poolMap = new Map<string, SavedSong>();
+    for (const s of library.favorites) poolMap.set(s.videoId, s);
+    for (const s of library.recents24h) {
+      if (!poolMap.has(s.videoId)) poolMap.set(s.videoId, s);
+    }
+    const candidates = [...poolMap.values()].filter((s) => s.videoId !== activeVideoId);
+    if (candidates.length === 0) return null;
+    if (autoPlayMode === 'shuffle') {
+      const seed = (activeVideoId ?? 'demo')
+        .split('')
+        .reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+      return candidates[seed % candidates.length];
+    }
+    return candidates[0];
+  }, [autoPlayMode, library.favorites, library.recents24h, activeVideoId]);
+
+  useEffect(() => {
+    setUpNextDismissed(false);
+  }, [activeVideoId]);
 
   // Auto-fallback to next playable YouTube search result if an owner restricts embedding
   useEffect(() => {
@@ -370,6 +396,7 @@ export function App() {
       flowerId,
     });
     refreshLibrary();
+    window.setTimeout(() => room.broadcastTrackChange(), 50);
   };
 
   const handleUpdateYouTubeLyrics = (
@@ -406,7 +433,20 @@ export function App() {
       flowerId: song.flowerId ?? flowerId,
     });
     refreshLibrary();
+    window.setTimeout(() => room.broadcastTrackChange(), 50);
   };
+
+  onTrackEndedRef.current = () => {
+    if (autoPlayMode !== 'off' && nextSong && !upNextDismissed) {
+      handlePlaySavedSong(nextSong);
+    }
+  };
+
+  const cycleAutoPlay = useCallback(() => {
+    setAutoPlayMode((prev) =>
+      prev === 'queue' ? 'shuffle' : prev === 'shuffle' ? 'off' : 'queue'
+    );
+  }, []);
 
   const handleToggleActiveFavorite = () => {
     if (!activeVideoId) return;
@@ -603,10 +643,12 @@ export function App() {
           flowerId={flowerId}
           offsetSec={offsetSec}
           isRoomConnected={room.status === 'connected'}
+          autoPlayMode={autoPlayMode}
           onTogglePlay={handleUserTogglePlay}
           onSeek={handleUserSeek}
           onToggleFullscreen={toggleFullscreen}
           onToggleReducedMotion={() => setReducedMotion((v) => !v)}
+          onCycleAutoPlay={cycleAutoPlay}
           onSelectTheme={handleSelectTheme}
           onSelectFlower={handleSelectFlower}
           onNudgeOffset={(delta) =>
@@ -618,6 +660,41 @@ export function App() {
           onOpenStudio={() => openStudio('files')}
         />
       </footer>
+
+      {duration > 10 &&
+        duration - currentTime <= 8 &&
+        duration - currentTime > 0.2 &&
+        autoPlayMode !== 'off' &&
+        nextSong &&
+        !upNextDismissed &&
+        isPlaying && (
+          <div className="up-next-pill" role="status">
+            <div className="up-next-info">
+              <span className="up-next-label">
+                Up Next • {Math.ceil(duration - currentTime)}s
+              </span>
+              <span className="up-next-title">{nextSong.meta.title}</span>
+            </div>
+            <button
+              type="button"
+              className="up-next-btn"
+              onClick={() => handlePlaySavedSong(nextSong)}
+              title="Play next song now"
+              aria-label="Play next song now"
+            >
+              <SkipForward size={14} />
+            </button>
+            <button
+              type="button"
+              className="up-next-btn"
+              onClick={() => setUpNextDismissed(true)}
+              title="Cancel auto-play for this track"
+              aria-label="Cancel auto-play"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
 
       {toastMsg && (
         <div className="stage-toast" role="status">

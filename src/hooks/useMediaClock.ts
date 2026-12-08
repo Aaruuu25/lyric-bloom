@@ -89,7 +89,12 @@ export interface MediaClockState {
   seek: (time: number) => void;
 }
 
-export function useMediaClock(source: MediaSource): MediaClockState {
+export function useMediaClock(
+  source: MediaSource,
+  onEnded?: () => void
+): MediaClockState {
+  const onEndedRef = useRef(onEnded);
+  onEndedRef.current = onEnded;
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const ytContainerRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
@@ -217,6 +222,7 @@ export function useMediaClock(source: MediaSource): MediaClockState {
             } else if (e.data === PS.ENDED) {
               setIsPlaying(false);
               setIsBuffering(false);
+              onEndedRef.current?.();
             } else if (e.data === PS.BUFFERING) {
               setIsBuffering(true);
             } else if (e.data === PS.CUED) {
@@ -271,10 +277,11 @@ export function useMediaClock(source: MediaSource): MediaClockState {
         syncAudio();
       }
     };
-    const onEnded = () => {
+    const onEndedHandler = () => {
       if (sourceType === 'audio') {
         setIsPlaying(false);
         syncAudio();
+        onEndedRef.current?.();
       }
     };
 
@@ -282,7 +289,7 @@ export function useMediaClock(source: MediaSource): MediaClockState {
     audio.addEventListener('durationchange', onDurationChange);
     audio.addEventListener('play', onPlay);
     audio.addEventListener('pause', onPause);
-    audio.addEventListener('ended', onEnded);
+    audio.addEventListener('ended', onEndedHandler);
     audio.addEventListener('seeked', syncAudio);
     audio.addEventListener('timeupdate', () => {
       if (audio.paused) syncAudio();
@@ -293,7 +300,7 @@ export function useMediaClock(source: MediaSource): MediaClockState {
       audio.removeEventListener('durationchange', onDurationChange);
       audio.removeEventListener('play', onPlay);
       audio.removeEventListener('pause', onPause);
-      audio.removeEventListener('ended', onEnded);
+      audio.removeEventListener('ended', onEndedHandler);
       audio.removeEventListener('seeked', syncAudio);
     };
   }, [sourceType]);

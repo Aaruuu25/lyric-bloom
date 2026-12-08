@@ -1244,6 +1244,63 @@ body,
   }
 }
 
+.up-next-pill {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px 7px 14px;
+  max-width: min(290px, calc(100vw - 36px));
+  border-radius: 12px;
+  background: rgba(14, 16, 28, 0.78);
+  border: 1px solid rgba(249, 223, 159, 0.28);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.up-next-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.up-next-label {
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #f9df9f;
+}
+
+.up-next-title {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--warm-white);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.up-next-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--warm-white);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.up-next-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
 /* Bottom Controls */
 .stage-controls {
   position: absolute;

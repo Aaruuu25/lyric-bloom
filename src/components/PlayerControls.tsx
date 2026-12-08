@@ -2,12 +2,14 @@ import { useState } from 'react';
 import {
   Flower2,
   Heart,
+  ListMusic,
   Maximize2,
   Minimize2,
   Pause,
   Play,
   Radio,
   Search,
+  Shuffle,
   SlidersHorizontal,
   Sparkles,
 } from 'lucide-react';
@@ -31,10 +33,12 @@ interface PlayerControlsProps {
   flowerId: FlowerSpeciesId;
   offsetSec: number;
   isRoomConnected: boolean;
+  autoPlayMode: 'off' | 'queue' | 'shuffle';
   onTogglePlay: () => void;
   onSeek: (time: number) => void;
   onToggleFullscreen: () => void;
   onToggleReducedMotion: () => void;
+  onCycleAutoPlay: () => void;
   onSelectTheme: (id: MoodThemeId) => void;
   onSelectFlower: (id: FlowerSpeciesId) => void;
   onNudgeOffset: (delta: number) => void;
@@ -63,10 +67,12 @@ export function PlayerControls({
   flowerId,
   offsetSec,
   isRoomConnected,
+  autoPlayMode,
   onTogglePlay,
   onSeek,
   onToggleFullscreen,
   onToggleReducedMotion,
+  onCycleAutoPlay,
   onSelectTheme,
   onSelectFlower,
   onNudgeOffset,
@@ -220,6 +226,22 @@ export function PlayerControls({
           title={isRoomConnected ? 'Connected Screens (Live)' : 'Connect Screens'}
         >
           <Radio size={15} />
+        </button>
+
+        <button
+          type="button"
+          className={`ctrl-btn ${autoPlayMode !== 'off' ? 'is-active' : ''}`}
+          onClick={onCycleAutoPlay}
+          aria-label={`Auto-play: ${autoPlayMode}`}
+          title={
+            autoPlayMode === 'queue'
+              ? 'Auto-Play: Queue (On)'
+              : autoPlayMode === 'shuffle'
+                ? 'Auto-Play: Shuffle'
+                : 'Auto-Play: Off'
+          }
+        >
+          {autoPlayMode === 'shuffle' ? <Shuffle size={15} /> : <ListMusic size={15} />}
         </button>
 
         <button
