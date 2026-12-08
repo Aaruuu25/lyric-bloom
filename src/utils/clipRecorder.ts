@@ -16,17 +16,19 @@ export interface ClipRecorderHandle {
 
 interface StartClipOptions {
   getFlowerCanvas: () => HTMLCanvasElement | null;
+  getAudioElement?: () => HTMLAudioElement | null;
   getState: () => {
     lines: LyricLine[];
     currentTime: number;
     offsetSec: number;
     meta: TrackMeta;
+    fontFamily: string;
     pureGarden: boolean;
     reducedMotion: boolean;
   };
   maxSeconds?: number;
   onTick?: (elapsedSec: number) => void;
-  onFinish: (blob: Blob | null, error?: string) => void;
+  onFinish: (blob: Blob | null, ext: string, error?: string) => void;
 }
 
 function drawRibbonConstellationOnCanvas(
@@ -35,6 +37,7 @@ function drawRibbonConstellationOnCanvas(
   clockTime: number,
   w: number,
   h: number,
+  fontFamily: string,
   reducedMotion: boolean,
   exitProgress = 0
 ) {
@@ -46,7 +49,7 @@ function drawRibbonConstellationOnCanvas(
   const coords = nodes.map((n) => getAnimatedPoint(n, clockTime, reducedMotion));
 
   const stageW = Math.min(w * 0.88, 1040);
-  const stageH = Math.min(h * 0.3, 240);
+  const stageH = Math.min(h * 0.28, 230);
   const stageLeft = (w - stageW) / 2;
   const stageTop = h * 0.64;
 
@@ -59,7 +62,6 @@ function drawRibbonConstellationOnCanvas(
     ctx.translate(0, -exitEased * 44);
   }
 
-  // Visible ribbon points
   const pts: { x: number; y: number }[] = [];
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i];
@@ -117,9 +119,9 @@ function drawRibbonConstellationOnCanvas(
     ctx.stroke();
   }
 
-  // Words & anchor dots
-  const fontSize = Math.round(32 * densityScale);
-  ctx.font = `500 ${fontSize}px "Cormorant Garamond", Georgia, serif`;
+  const baseFontSize = w < 640 ? 22 : 30;
+  const fontSize = Math.round(baseFontSize * densityScale);
+  ctx.font = `500 ${fontSize}px ${fontFamily}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'bottom';
 
@@ -153,85 +155,137 @@ function drawRibbonConstellationOnCanvas(
 
 export function startClipRecording({
   getFlowerCanvas,
+  getAudioElement,
   getState,
   maxSeconds = 20,
   onTick,
   onFinish,
 }: StartClipOptions): ClipRecorderHandle | null {
   if (typeof MediaRecorder === 'undefined') {
-    onFinish(null, 'MediaRecorder is not supported in this browser.');
+    onFinish(null, 'webm', 'MediaRecorder is not supported in this browser.');
     return null;
   }
+
+  // Match viewport aspect ratio with even pixel dimensions (required by VP9/H264 encoders)
+  const vw = Math.max(360, window.innerWidth);
+  const vh = Math.max(360, window.innerHeight);
+  const scale = Math.min(1, 1280 / Math.max(vw, vh));
+  const outW = Math.max(2, Math.floor((vw * scale) / 2) * 2);
+  const outH = Math.max(2, Math.floor((vh * scale) / 2) * 2);
 
   const outCanvas = document.createElement('canvas');
-  outCanvas.width = 1280;
-  outCanvas.height = 720;
+  outCanvas.width = outW;
+  outCanvas.height = outH;
+  // Attach to DOM at 1x1 tiny opacity so browsers never throttle captureStream()
+  outCanvas.style.cssText =
+    'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0.001;pointer-events:none;z-index:-1;';
+  document.body.appendChild(outCanvas);
+
   const ctx = outCanvas.getContext('2d');
-  if (!ctx || !outCanvas.captureStream) {
-    onFinish(null, 'Canvas recording is not supported in this browser.');
+  if (!ctx || typeof outCanvas.captureStream !== 'function') {
+    outCanvas.remove();
+    onFinish(null, 'webm', 'Canvas captureStream is not supported in this browser.');
     return null;
   }
 
-  const stream = outCanvas.captureStream(30);
-  const candidates = ['video/webm;codecs=vp9', 'video/webm', 'video/mp4'];
+  const videoStream = outCanvas.captureStream(30);
+  const tracks: MediaStreamTrack[] = [...videoStream.getVideoTracks()];
+
+  // Attach local <audio> track if an uploaded MP3/M4A is playing
+  try {
+    const audioEl = getAudioElement?.() as
+      | (HTMLAudioElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream })
+      | null;
+    if (audioEl && audioEl.src) {
+      const aStream = audioEl.captureStream?.() ?? audioEl.mozCaptureStream?.();
+      if (aStream) {
+        for (const t of aStream.getAudioTracks()) {
+          tracks.push(t);
+        }
+      }
+    }
+  } catch {
+    // Ignore cross-origin or unsupported audio capture; record video cleanly
+  }
+
+  const combinedStream = new MediaStream(tracks);
+  const candidates = [
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm;codecs=vp9',
+    'video/webm',
+    'video/mp4',
+  ];
   const mimeType = candidates.find((t) => MediaRecorder.isTypeSupported(t));
 
   let recorder: MediaRecorder;
   try {
     recorder = mimeType
-      ? new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 3_500_000 })
-      : new MediaRecorder(stream);
+      ? new MediaRecorder(combinedStream, { mimeType, videoBitsPerSecond: 3_500_000 })
+      : new MediaRecorder(combinedStream);
   } catch (err) {
-    stream.getTracks().forEach((t) => t.stop());
-    onFinish(null, err instanceof Error ? err.message : 'Recording not supported in this browser.');
+    combinedStream.getTracks().forEach((t) => t.stop());
+    outCanvas.remove();
+    onFinish(
+      null,
+      'webm',
+      err instanceof Error ? err.message : 'Recording not supported in this browser.'
+    );
     return null;
   }
 
   const chunks: BlobPart[] = [];
   recorder.ondataavailable = (e) => {
-    if (e.data.size > 0) chunks.push(e.data);
+    if (e.data && e.data.size > 0) chunks.push(e.data);
   };
 
   let stopped = false;
   let rafId = 0;
 
-  recorder.onstop = () => {
+  const cleanup = () => {
     cancelAnimationFrame(rafId);
-    const blob = new Blob(chunks, { type: recorder.mimeType || mimeType || 'video/webm' });
-    onFinish(blob);
+    videoStream.getTracks().forEach((t) => t.stop());
+    outCanvas.remove();
+  };
+
+  recorder.onstop = () => {
+    cleanup();
+    const finalMime = recorder.mimeType || mimeType || 'video/webm';
+    const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+    const blob = new Blob(chunks, { type: finalMime });
+    if (blob.size === 0) {
+      onFinish(null, ext, 'No video frames were captured. Try keeping the tab active.');
+      return;
+    }
+    onFinish(blob, ext);
+  };
+
+  recorder.onerror = () => {
+    cleanup();
+    onFinish(null, 'webm', 'Recording encountered a browser encoder error.');
   };
 
   const startedAt = performance.now();
 
-  const drawLoop = () => {
-    if (stopped) return;
-    const elapsedSec = (performance.now() - startedAt) / 1000;
-    onTick?.(elapsedSec);
-
-    if (elapsedSec >= maxSeconds) {
-      stop();
-      return;
-    }
-
+  const drawFrame = () => {
     const w = outCanvas.width;
     const h = outCanvas.height;
 
-    // Midnight gradient backdrop
-    const bg = ctx.createRadialGradient(w * 0.5, h * 0.42, 0, w * 0.5, h * 0.42, w * 0.72);
+    const bg = ctx.createRadialGradient(w * 0.5, h * 0.42, 0, w * 0.5, h * 0.42, Math.max(w, h) * 0.72);
     bg.addColorStop(0, '#191d36');
     bg.addColorStop(0.5, '#0c0e1d');
     bg.addColorStop(1, '#05060b');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // Composite live FlowerCanvas
     const fc = getFlowerCanvas();
     if (fc && fc.width > 0 && fc.height > 0) {
       ctx.drawImage(fc, 0, 0, w, h);
     }
 
-    // Composite Golden Ribbon lyrics
-    const { lines, currentTime, offsetSec, meta, pureGarden, reducedMotion } = getState();
+    const { lines, currentTime, offsetSec, meta, fontFamily, pureGarden, reducedMotion } =
+      getState();
+
     if (!pureGarden && lines.length > 0) {
       const clockTime = currentTime + offsetSec;
       let active: LyricLine | null = null;
@@ -247,24 +301,44 @@ export function startClipRecording({
       }
 
       if (exiting) {
-        drawRibbonConstellationOnCanvas(ctx, exiting.line, clockTime, w, h, reducedMotion, exiting.progress);
+        drawRibbonConstellationOnCanvas(
+          ctx,
+          exiting.line,
+          clockTime,
+          w,
+          h,
+          fontFamily,
+          reducedMotion,
+          exiting.progress
+        );
       }
       if (active) {
-        drawRibbonConstellationOnCanvas(ctx, active, clockTime, w, h, reducedMotion, 0);
+        drawRibbonConstellationOnCanvas(ctx, active, clockTime, w, h, fontFamily, reducedMotion, 0);
       }
     }
 
-    // Subtle top-left title watermark
     ctx.save();
     ctx.fillStyle = 'rgba(247, 240, 230, 0.85)';
     ctx.font = '500 18px Inter, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(meta.title || 'Petal & Verse', 28, 38);
+    ctx.fillText(meta.title || 'Petal & Verse', 26, 36);
     ctx.fillStyle = 'rgba(247, 240, 230, 0.55)';
     ctx.font = '400 14px Inter, sans-serif';
-    ctx.fillText(meta.artist || '', 28, 58);
+    ctx.fillText(meta.artist || '', 26, 56);
     ctx.restore();
+  };
 
+  const drawLoop = () => {
+    if (stopped) return;
+    const elapsedSec = (performance.now() - startedAt) / 1000;
+    onTick?.(elapsedSec);
+
+    if (elapsedSec >= maxSeconds) {
+      stop();
+      return;
+    }
+
+    drawFrame();
     rafId = requestAnimationFrame(drawLoop);
   };
 
@@ -272,12 +346,20 @@ export function startClipRecording({
     if (stopped) return;
     stopped = true;
     cancelAnimationFrame(rafId);
-    if (recorder.state !== 'inactive') {
+    if (recorder.state === 'recording') {
+      try {
+        recorder.requestData();
+      } catch {
+        // ignore
+      }
       recorder.stop();
+    } else {
+      cleanup();
     }
-    stream.getTracks().forEach((t) => t.stop());
   };
 
+  // Draw initial frame before starting MediaRecorder so first frame is never blank
+  drawFrame();
   recorder.start(250);
   rafId = requestAnimationFrame(drawLoop);
 

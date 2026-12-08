@@ -172,6 +172,7 @@ export function App() {
     currentTime,
     offsetSec,
     meta,
+    fontFamily: LYRIC_FONT_MAP[fontId].cssFamily,
     pureGarden,
     reducedMotion,
   });
@@ -180,6 +181,7 @@ export function App() {
     currentTime,
     offsetSec,
     meta,
+    fontFamily: LYRIC_FONT_MAP[fontId].cssFamily,
     pureGarden,
     reducedMotion,
   };
@@ -199,16 +201,17 @@ export function App() {
     recorderRef.current = startClipRecording({
       getFlowerCanvas: () =>
         stageRef.current?.querySelector('.flower-canvas') as HTMLCanvasElement | null,
+      getAudioElement: () => audioRef.current,
       getState: () => liveClipStateRef.current,
       maxSeconds: 20,
       onTick: (sec) => setRecordingSec(sec),
-      onFinish: (blob, err) => {
+      onFinish: (blob, ext, err) => {
         setIsRecording(false);
         setRecordingSec(0);
         recorderRef.current = null;
         if (err || !blob) {
           setToastMsg(err || 'Recording failed');
-          window.setTimeout(() => setToastMsg(null), 3000);
+          window.setTimeout(() => setToastMsg(null), 3500);
           return;
         }
         const url = URL.createObjectURL(blob);
@@ -216,14 +219,14 @@ export function App() {
         a.href = url;
         a.download = `${(liveClipStateRef.current.meta.title || 'petal-and-verse')
           .replace(/[^a-z0-9-_ ]/gi, '_')
-          .trim()}.webm`;
+          .trim()}.${ext}`;
         a.click();
-        URL.revokeObjectURL(url);
-        setToastMsg('Clip downloaded (.webm)');
+        window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+        setToastMsg(`Clip downloaded (.${ext})`);
         window.setTimeout(() => setToastMsg(null), 3000);
       },
     });
-  }, [isRecording]);
+  }, [isRecording, audioRef]);
 
   // Auto-fallback to next playable YouTube search result if an owner restricts embedding
   useEffect(() => {
