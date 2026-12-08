@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
+import { FlowerCanvas } from './components/FlowerCanvas';
 import { LyricStage } from './components/LyricStage';
 import { NowPlayingCard } from './components/NowPlayingCard';
 import { PlayerControls } from './components/PlayerControls';
 import { type StudioTab, TrackStudioModal } from './components/TrackStudioModal';
+import { useBassAnalyser } from './hooks/useBassAnalyser';
 import { useIdleVisibility } from './hooks/useIdleVisibility';
 import { type MediaSource, useMediaClock } from './hooks/useMediaClock';
 import type { LyricLine, TrackMeta } from './types/lyrics';
+import { MOOD_THEME_LIST, MOOD_THEMES, type MoodThemeId } from './types/theme';
 import { generateDemoTrack } from './utils/demoAudio';
 import { parseLrc } from './utils/lrcParser';
 
@@ -26,6 +29,7 @@ export function App() {
   const [isDemoReady, setIsDemoReady] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
   const [studioTab, setStudioTab] = useState<StudioTab>('youtube');
+  const [themeId, setThemeId] = useState<MoodThemeId>('rose-dusk');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined'
@@ -48,6 +52,14 @@ export function App() {
   } = useMediaClock(mediaSource);
 
   const controlsVisible = useIdleVisibility(isPlaying, studioOpen, 3000);
+  const { sampleBass } = useBassAnalyser(audioRef, mediaSource?.type ?? null, isPlaying);
+
+  const cycleTheme = useCallback(() => {
+    setThemeId((prev) => {
+      const idx = MOOD_THEME_LIST.findIndex((t) => t.id === prev);
+      return MOOD_THEME_LIST[(idx + 1) % MOOD_THEME_LIST.length].id;
+    });
+  }, []);
 
   const registerObjectUrl = (url: string) => {
     objectUrlsRef.current.push(url);
@@ -186,6 +198,13 @@ export function App() {
         />
       )}
       <div className="bg-center-aura" aria-hidden="true" />
+      <FlowerCanvas
+        currentTime={currentTime}
+        duration={duration}
+        theme={MOOD_THEMES[themeId]}
+        reducedMotion={reducedMotion}
+        sampleBass={sampleBass}
+      />
       <div className="bg-film-grain" aria-hidden="true" />
       <div className="bg-vignette" aria-hidden="true" />
 
@@ -257,10 +276,12 @@ export function App() {
           isFullscreen={isFullscreen}
           reducedMotion={reducedMotion}
           hasMedia={Boolean(mediaSource)}
+          themeId={themeId}
           onTogglePlay={togglePlay}
           onSeek={seek}
           onToggleFullscreen={toggleFullscreen}
           onToggleReducedMotion={() => setReducedMotion((v) => !v)}
+          onCycleTheme={cycleTheme}
           onOpenSearch={() => openStudio('youtube')}
           onOpenStudio={() => openStudio('files')}
         />

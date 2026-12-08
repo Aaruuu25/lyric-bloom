@@ -1,4 +1,5 @@
 import { Maximize2, Minimize2, Pause, Play, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { MOOD_THEMES, type MoodThemeId } from '../types/theme';
 
 interface PlayerControlsProps {
   visible: boolean;
@@ -8,10 +9,12 @@ interface PlayerControlsProps {
   isFullscreen: boolean;
   reducedMotion: boolean;
   hasMedia: boolean;
+  themeId: MoodThemeId;
   onTogglePlay: () => void;
   onSeek: (time: number) => void;
   onToggleFullscreen: () => void;
   onToggleReducedMotion: () => void;
+  onCycleTheme: () => void;
   onOpenSearch: () => void;
   onOpenStudio: () => void;
 }
@@ -31,15 +34,18 @@ export function PlayerControls({
   isFullscreen,
   reducedMotion,
   hasMedia,
+  themeId,
   onTogglePlay,
   onSeek,
   onToggleFullscreen,
   onToggleReducedMotion,
+  onCycleTheme,
   onOpenSearch,
   onOpenStudio,
 }: PlayerControlsProps) {
   const maxDur = duration > 0 ? duration : 1;
   const pct = Math.min(100, Math.max(0, (currentTime / maxDur) * 100));
+  const theme = MOOD_THEMES[themeId];
 
   return (
     <div
@@ -85,6 +91,19 @@ export function PlayerControls({
         </span>
 
         <div className="ctrl-divider" aria-hidden="true" />
+
+        <button
+          type="button"
+          className="ctrl-btn"
+          onClick={onCycleTheme}
+          aria-label={`Mood theme: ${theme.label}. Click to switch`}
+          title={`Mood: ${theme.label}`}
+        >
+          <span
+            className="ctrl-theme-dot"
+            style={{ backgroundColor: theme.swatch, boxShadow: `0 0 10px ${theme.swatch}` }}
+          />
+        </button>
 
         <button
           type="button"
