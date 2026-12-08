@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
+  Clock,
   Download,
+  Heart,
   ImagePlus,
   Loader2,
   Music,
@@ -9,6 +11,7 @@ import {
   RotateCcw,
   Search,
   Sparkles,
+  Trash2,
   Undo2,
   Upload,
   X,
@@ -16,8 +19,9 @@ import {
 import type { LyricLine, LyricMatch, TrackMeta, YouTubeSearchResult } from '../types/lyrics';
 import { exportLrc, formatLrcTime, parseLrc } from '../utils/lrcParser';
 import { cleanTrackQuery, extractYouTubeVideoId, searchSyncedLyrics } from '../utils/lyricsSearch';
+import { formatRelativeTime, type SavedSong } from '../utils/songLibrary';
 
-export type StudioTab = 'youtube' | 'files' | 'tap';
+export type StudioTab = 'youtube' | 'library' | 'files' | 'tap';
 
 interface TrackStudioModalProps {
   isOpen: boolean;
@@ -30,6 +34,11 @@ interface TrackStudioModalProps {
   duration: number;
   isPlaying: boolean;
   hasMedia: boolean;
+  favorites: SavedSong[];
+  recents24h: SavedSong[];
+  onPlaySavedSong: (song: SavedSong) => void;
+  onToggleSavedFavorite: (song: SavedSong) => void;
+  onRemoveSavedSong: (id: string) => void;
   onChangeOffset: (offset: number) => void;
   onUpdateMeta: (meta: TrackMeta) => void;
   onUploadAudio: (file: File) => void;
@@ -62,6 +71,11 @@ export function TrackStudioModal({
   duration,
   isPlaying,
   hasMedia,
+  favorites,
+  recents24h,
+  onPlaySavedSong,
+  onToggleSavedFavorite,
+  onRemoveSavedSong,
   onChangeOffset,
   onUpdateMeta,
   onUploadAudio,
@@ -373,7 +387,17 @@ export function TrackStudioModal({
             onClick={() => setTab('youtube')}
           >
             <Search size={14} />
-            <span>YouTube Search</span>
+            <span>YouTube</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'library'}
+            className={`studio-tab ${tab === 'library' ? 'is-active' : ''}`}
+            onClick={() => setTab('library')}
+          >
+            <Heart size={14} />
+            <span>Library</span>
           </button>
           <button
             type="button"
@@ -505,6 +529,114 @@ export function TrackStudioModal({
                   +0.5s
                 </button>
               </div>
+            </div>
+          </div>
+        ) : tab === 'library' ? (
+          <div className="studio-body">
+            <div className="lib-section">
+              <div className="yt-section-label">
+                <Heart size={12} /> Favorites ({favorites.length})
+              </div>
+              {favorites.length === 0 ? (
+                <div className="lib-empty">
+                  Tap the heart icon on any playing song to keep it in your favorites.
+                </div>
+              ) : (
+                <div className="yt-results-list">
+                  {favorites.map((song) => (
+                    <div key={`fav-${song.id}`} className="lib-row">
+                      <button
+                        type="button"
+                        className="lib-play-btn"
+                        onClick={() => {
+                          onPlaySavedSong(song);
+                          onClose();
+                        }}
+                      >
+                        <div className="yt-thumb">
+                          {song.meta.coverUrl && (
+                            <img src={song.meta.coverUrl} alt="" loading="lazy" />
+                          )}
+                        </div>
+                        <div className="yt-result-info">
+                          <div className="yt-result-title">{song.meta.title}</div>
+                          <div className="yt-result-channel">
+                            {song.meta.artist}
+                            {song.offsetSec !== 0
+                              ? ` • Sync ${song.offsetSec > 0 ? '+' : ''}${song.offsetSec.toFixed(1)}s`
+                              : ''}
+                          </div>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        className="lib-icon-btn is-favorited"
+                        onClick={() => onToggleSavedFavorite(song)}
+                        title="Remove from favorites"
+                        aria-label="Remove from favorites"
+                      >
+                        <Heart size={15} fill="currentColor" />
+                      </button>
+                      <button
+                        type="button"
+                        className="lib-icon-btn"
+                        onClick={() => onRemoveSavedSong(song.id)}
+                        title="Remove"
+                        aria-label="Remove"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="lib-section">
+              <div className="yt-section-label">
+                <Clock size={12} /> Played in Last 24 Hours ({recents24h.length})
+              </div>
+              {recents24h.length === 0 ? (
+                <div className="lib-empty">
+                  Songs you play from YouTube appear here for 24 hours.
+                </div>
+              ) : (
+                <div className="yt-results-list">
+                  {recents24h.map((song) => (
+                    <div key={`rec-${song.id}`} className="lib-row">
+                      <button
+                        type="button"
+                        className="lib-play-btn"
+                        onClick={() => {
+                          onPlaySavedSong(song);
+                          onClose();
+                        }}
+                      >
+                        <div className="yt-thumb">
+                          {song.meta.coverUrl && (
+                            <img src={song.meta.coverUrl} alt="" loading="lazy" />
+                          )}
+                        </div>
+                        <div className="yt-result-info">
+                          <div className="yt-result-title">{song.meta.title}</div>
+                          <div className="yt-result-channel">
+                            {song.meta.artist} • {formatRelativeTime(song.playedAt)}
+                          </div>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        className={`lib-icon-btn ${song.isFavorite ? 'is-favorited' : ''}`}
+                        onClick={() => onToggleSavedFavorite(song)}
+                        title={song.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                        aria-label={song.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                      >
+                        <Heart size={15} fill={song.isFavorite ? 'currentColor' : 'none'} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         ) : tab === 'files' ? (

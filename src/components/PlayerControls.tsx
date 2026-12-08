@@ -1,4 +1,4 @@
-import { Maximize2, Minimize2, Pause, Play, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { Heart, Maximize2, Minimize2, Pause, Play, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { MOOD_THEMES, type MoodThemeId } from '../types/theme';
 
 interface PlayerControlsProps {
@@ -17,6 +17,7 @@ interface PlayerControlsProps {
   onToggleReducedMotion: () => void;
   onCycleTheme: () => void;
   onNudgeOffset: (delta: number) => void;
+  onOpenLibrary: () => void;
   onOpenSearch: () => void;
   onOpenStudio: () => void;
 }
@@ -44,6 +45,7 @@ export function PlayerControls({
   onToggleReducedMotion,
   onCycleTheme,
   onNudgeOffset,
+  onOpenLibrary,
   onOpenSearch,
   onOpenStudio,
 }: PlayerControlsProps) {
@@ -135,6 +137,16 @@ export function PlayerControls({
             className="ctrl-theme-dot"
             style={{ backgroundColor: theme.swatch, boxShadow: `0 0 10px ${theme.swatch}` }}
           />
+        </button>
+
+        <button
+          type="button"
+          className="ctrl-btn"
+          onClick={onOpenLibrary}
+          aria-label="Favorites and 24-hour recents"
+          title="Favorites & 24h Recents"
+        >
+          <Heart size={15} />
         </button>
 
         <button

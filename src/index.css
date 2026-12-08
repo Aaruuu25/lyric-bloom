@@ -216,6 +216,11 @@ body,
   opacity: 0.25;
 }
 
+.now-playing-edit.is-favorited {
+  opacity: 1;
+  color: #f07b96;
+}
+
 .now-playing-edit:hover {
   opacity: 1;
   background: rgba(255, 255, 255, 0.08);
@@ -797,6 +802,79 @@ body,
   to {
     transform: rotate(360deg);
   }
+}
+
+/* Library Tab (Favorites & 24h Recents) */
+.lib-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lib-section .yt-section-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 0;
+}
+
+.lib-empty {
+  padding: 12px;
+  border-radius: 9px;
+  border: 1px dashed rgba(255, 255, 255, 0.1);
+  color: var(--warm-muted);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.lib-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px 5px 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.lib-row:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.lib-play-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: none;
+  background: transparent;
+  color: var(--warm-white);
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+}
+
+.lib-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--warm-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.lib-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--warm-white);
+}
+
+.lib-icon-btn.is-favorited {
+  color: #f07b96;
 }
 
 /* Bottom Controls */

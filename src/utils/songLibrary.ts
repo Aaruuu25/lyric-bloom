@@ -1,0 +1,154 @@
+import type { TrackMeta } from '../types/lyrics';
+import type { MoodThemeId } from '../types/theme';
+
+export interface SavedSong {
+  id: string; // e.g. `yt:${videoId}`
+  sourceType: 'youtube';
+  videoId: string;
+  meta: TrackMeta;
+  lrcText: string;
+  offsetSec: number;
+  themeId: MoodThemeId;
+  playedAt: number;
+  isFavorite: boolean;
+}
+
+const STORAGE_KEY = 'lyric-bloom:library:v1';
+const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+
+function readRawLibrary(): SavedSong[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeRawLibrary(items: SavedSong[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function pruneExpired(items: SavedSong[], now = Date.now()): SavedSong[] {
+  return items.filter((item) => {
+    if (item.isFavorite) return true;
+    return now - item.playedAt <= TWENTY_FOUR_HOURS_MS;
+  });
+}
+
+export function getLibrary(): {
+  favorites: SavedSong[];
+  recents24h: SavedSong[];
+} {
+  const now = Date.now();
+  const valid = pruneExpired(readRawLibrary(), now);
+  writeRawLibrary(valid);
+
+  const sorted = [...valid].sort((a, b) => b.playedAt - a.playedAt);
+  return {
+    favorites: sorted.filter((s) => s.isFavorite),
+    recents24h: sorted.filter((s) => now - s.playedAt <= TWENTY_FOUR_HOURS_MS),
+  };
+}
+
+export function recordYouTubePlay(entry: {
+  videoId: string;
+  meta: TrackMeta;
+  lrcText: string;
+  offsetSec: number;
+  themeId: MoodThemeId;
+}): SavedSong[] {
+  const now = Date.now();
+  const id = `yt:${entry.videoId}`;
+  const items = pruneExpired(readRawLibrary(), now);
+  const existing = items.find((i) => i.id === id);
+
+  const updated: SavedSong = {
+    id,
+    sourceType: 'youtube',
+    videoId: entry.videoId,
+    meta: entry.meta,
+    lrcText: entry.lrcText,
+    offsetSec: entry.offsetSec,
+    themeId: entry.themeId,
+    playedAt: now,
+    isFavorite: existing?.isFavorite ?? false,
+  };
+
+  const next = [updated, ...items.filter((i) => i.id !== id)].slice(0, 40);
+  writeRawLibrary(next);
+  return next;
+}
+
+export function updateSavedSongSettings(
+  videoId: string,
+  patch: Partial<Pick<SavedSong, 'offsetSec' | 'themeId' | 'lrcText' | 'meta'>>
+): void {
+  const id = `yt:${videoId}`;
+  const items = readRawLibrary();
+  const idx = items.findIndex((i) => i.id === id);
+  if (idx === -1) return;
+  items[idx] = { ...items[idx], ...patch };
+  writeRawLibrary(items);
+}
+
+export function toggleFavoriteSong(entry: {
+  videoId: string;
+  meta: TrackMeta;
+  lrcText: string;
+  offsetSec: number;
+  themeId: MoodThemeId;
+}): boolean {
+  const now = Date.now();
+  const id = `yt:${entry.videoId}`;
+  const items = pruneExpired(readRawLibrary(), now);
+  const existing = items.find((i) => i.id === id);
+
+  if (existing) {
+    existing.isFavorite = !existing.isFavorite;
+    writeRawLibrary(items);
+    return existing.isFavorite;
+  }
+
+  const created: SavedSong = {
+    id,
+    sourceType: 'youtube',
+    videoId: entry.videoId,
+    meta: entry.meta,
+    lrcText: entry.lrcText,
+    offsetSec: entry.offsetSec,
+    themeId: entry.themeId,
+    playedAt: now,
+    isFavorite: true,
+  };
+  writeRawLibrary([created, ...items].slice(0, 40));
+  return true;
+}
+
+export function isSongFavorite(videoId: string | null): boolean {
+  if (!videoId) return false;
+  const items = readRawLibrary();
+  return Boolean(items.find((i) => i.id === `yt:${videoId}`)?.isFavorite);
+}
+
+export function removeFromLibrary(id: string): void {
+  const items = readRawLibrary().filter((i) => i.id !== id);
+  writeRawLibrary(items);
+}
+
+export function formatRelativeTime(timestamp: number): string {
+  const diffSec = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+  if (diffSec < 60) return 'Just now';
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days}d ago`;
+}

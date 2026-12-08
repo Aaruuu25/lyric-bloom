@@ -1,4 +1,4 @@
-import { Disc3, Pencil } from 'lucide-react';
+import { Disc3, Heart, Pencil } from 'lucide-react';
 import type { TrackMeta } from '../types/lyrics';
 
 interface NowPlayingCardProps {
@@ -6,6 +6,9 @@ interface NowPlayingCardProps {
   currentTime: number;
   duration: number;
   controlsVisible: boolean;
+  canFavorite: boolean;
+  isFavorite: boolean;
+  onToggleFavorite: () => void;
   onEditClick: () => void;
 }
 
@@ -14,6 +17,9 @@ export function NowPlayingCard({
   currentTime,
   duration,
   controlsVisible,
+  canFavorite,
+  isFavorite,
+  onToggleFavorite,
   onEditClick,
 }: NowPlayingCardProps) {
   const progress = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
@@ -38,6 +44,18 @@ export function NowPlayingCard({
           {meta.artist || 'Unknown Artist'}
         </div>
       </div>
+
+      {canFavorite && (
+        <button
+          type="button"
+          className={`now-playing-edit ${isFavorite ? 'is-favorited' : controlsVisible ? 'is-visible' : 'is-subtle'}`}
+          onClick={onToggleFavorite}
+          title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+          aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+        >
+          <Heart size={13} fill={isFavorite ? 'currentColor' : 'none'} />
+        </button>
+      )}
 
       <button
         type="button"

@@ -12,6 +12,15 @@ import type { LyricLine, TrackMeta } from './types/lyrics';
 import { MOOD_THEME_LIST, MOOD_THEMES, type MoodThemeId } from './types/theme';
 import { generateDemoTrack } from './utils/demoAudio';
 import { parseLrc } from './utils/lrcParser';
+import {
+  getLibrary,
+  isSongFavorite,
+  recordYouTubePlay,
+  removeFromLibrary,
+  type SavedSong,
+  toggleFavoriteSong,
+  updateSavedSongSettings,
+} from './utils/songLibrary';
 
 export function App() {
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -31,6 +40,13 @@ export function App() {
   const [studioTab, setStudioTab] = useState<StudioTab>('youtube');
   const [themeId, setThemeId] = useState<MoodThemeId>('rose-dusk');
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [library, setLibrary] = useState<{ favorites: SavedSong[]; recents24h: SavedSong[] }>(() =>
+    getLibrary()
+  );
+
+  const refreshLibrary = useCallback(() => {
+    setLibrary(getLibrary());
+  }, []);
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined'
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -54,12 +70,20 @@ export function App() {
   const controlsVisible = useIdleVisibility(isPlaying, studioOpen, 3000);
   const { sampleBass } = useBassAnalyser(audioRef, mediaSource?.type ?? null, isPlaying);
 
+  const activeVideoId = mediaSource?.type === 'youtube' ? mediaSource.videoId : null;
+  const activeIsFavorite = isSongFavorite(activeVideoId);
+
   const cycleTheme = useCallback(() => {
     setThemeId((prev) => {
       const idx = MOOD_THEME_LIST.findIndex((t) => t.id === prev);
-      return MOOD_THEME_LIST[(idx + 1) % MOOD_THEME_LIST.length].id;
+      const nextId = MOOD_THEME_LIST[(idx + 1) % MOOD_THEME_LIST.length].id;
+      if (activeVideoId) {
+        updateSavedSongSettings(activeVideoId, { themeId: nextId });
+        refreshLibrary();
+      }
+      return nextId;
     });
-  }, []);
+  }, [activeVideoId, refreshLibrary]);
 
   const registerObjectUrl = (url: string) => {
     objectUrlsRef.current.push(url);
@@ -148,6 +172,67 @@ export function App() {
     setMeta(newMeta);
     setLrcText(newLrcText);
     setLines(parsedLines);
+    recordYouTubePlay({
+      videoId,
+      meta: newMeta,
+      lrcText: newLrcText,
+      offsetSec: 0,
+      themeId,
+    });
+    refreshLibrary();
+  };
+
+  const handlePlaySavedSong = (song: SavedSong) => {
+    setMediaSource({ type: 'youtube', videoId: song.videoId });
+    setMeta(song.meta);
+    setLrcText(song.lrcText);
+    setOffsetSec(song.offsetSec);
+    setThemeId(song.themeId);
+    setLines(parseLrc(song.lrcText).lines);
+    recordYouTubePlay({
+      videoId: song.videoId,
+      meta: song.meta,
+      lrcText: song.lrcText,
+      offsetSec: song.offsetSec,
+      themeId: song.themeId,
+    });
+    refreshLibrary();
+  };
+
+  const handleToggleActiveFavorite = () => {
+    if (!activeVideoId) return;
+    toggleFavoriteSong({
+      videoId: activeVideoId,
+      meta,
+      lrcText,
+      offsetSec,
+      themeId,
+    });
+    refreshLibrary();
+  };
+
+  const handleToggleSavedFavorite = (song: SavedSong) => {
+    toggleFavoriteSong({
+      videoId: song.videoId,
+      meta: song.meta,
+      lrcText: song.lrcText,
+      offsetSec: song.offsetSec,
+      themeId: song.themeId,
+    });
+    refreshLibrary();
+  };
+
+  const handleRemoveSavedSong = (id: string) => {
+    removeFromLibrary(id);
+    refreshLibrary();
+  };
+
+  const handleChangeOffset = (nextOffset: number) => {
+    setOffsetSec(nextOffset);
+    if (activeVideoId) {
+      updateSavedSongSettings(activeVideoId, { offsetSec: nextOffset });
+      refreshLibrary();
+    }
   };
 
   const handleApplyLrc = (
@@ -215,6 +300,9 @@ export function App() {
           currentTime={currentTime}
           duration={duration}
           controlsVisible={controlsVisible}
+          canFavorite={Boolean(activeVideoId)}
+          isFavorite={activeIsFavorite}
+          onToggleFavorite={handleToggleActiveFavorite}
           onEditClick={() => openStudio('files')}
         />
       </header>
@@ -285,8 +373,9 @@ export function App() {
           onToggleReducedMotion={() => setReducedMotion((v) => !v)}
           onCycleTheme={cycleTheme}
           onNudgeOffset={(delta) =>
-            setOffsetSec((prev) => Number((prev + delta).toFixed(2)))
+            handleChangeOffset(Number((offsetSec + delta).toFixed(2)))
           }
+          onOpenLibrary={() => openStudio('library')}
           onOpenSearch={() => openStudio('youtube')}
           onOpenStudio={() => openStudio('files')}
         />
@@ -303,7 +392,12 @@ export function App() {
         duration={duration}
         isPlaying={isPlaying}
         hasMedia={Boolean(mediaSource)}
-        onChangeOffset={setOffsetSec}
+        favorites={library.favorites}
+        recents24h={library.recents24h}
+        onPlaySavedSong={handlePlaySavedSong}
+        onToggleSavedFavorite={handleToggleSavedFavorite}
+        onRemoveSavedSong={handleRemoveSavedSong}
+        onChangeOffset={handleChangeOffset}
         onUpdateMeta={setMeta}
         onUploadAudio={handleUploadAudio}
         onSelectYouTube={handleSelectYouTube}
