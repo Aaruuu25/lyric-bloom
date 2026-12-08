@@ -509,6 +509,37 @@ function drawStemAndFlower(
   ctx.restore();
 }
 
+function drawFireflies(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  clockTime: number,
+  songProgress: number,
+  bass: number,
+  stamenColor: string
+) {
+  if (songProgress < 0.12) return;
+  const count = Math.min(16, 6 + Math.floor(songProgress * 10));
+  ctx.save();
+  ctx.fillStyle = stamenColor;
+  for (let i = 0; i < count; i++) {
+    const cycle = 9 + (i % 5) * 2.2;
+    const t = ((clockTime + i * 1.37) % cycle) / cycle;
+    const x =
+      w * (0.14 + ((i * 0.19) % 0.72)) + Math.sin(clockTime * 0.7 + i * 2.1) * 24;
+    const y = h * (0.82 - t * 0.64) + Math.cos(clockTime * 0.9 + i) * 10;
+    const twinkle = 0.25 + 0.75 * Math.abs(Math.sin(clockTime * 1.8 + i * 1.4));
+    const alpha = Math.sin(t * Math.PI) * twinkle * (0.35 + bass * 0.45);
+    const r = (1.2 + (i % 3) * 0.6) * (1 + bass * 0.35);
+
+    ctx.globalAlpha = Math.min(0.85, alpha);
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawDriftingPetals(
   ctx: CanvasRenderingContext2D,
   sprite: HTMLCanvasElement,
@@ -687,6 +718,7 @@ export function FlowerCanvas({
       );
 
       if (!rm) {
+        drawFireflies(ctx, w, h, t, songProgress, bass, th.stamenColor);
         drawDriftingPetals(ctx, sprites.mid, w, h, t, songProgress);
       }
     };

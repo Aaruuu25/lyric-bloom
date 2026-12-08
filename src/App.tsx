@@ -9,9 +9,15 @@ import { useBassAnalyser } from './hooks/useBassAnalyser';
 import { useIdleVisibility } from './hooks/useIdleVisibility';
 import { type MediaSource, useMediaClock } from './hooks/useMediaClock';
 import type { LyricLine, TrackMeta } from './types/lyrics';
-import { type FlowerSpeciesId, MOOD_THEMES, type MoodThemeId } from './types/theme';
+import {
+  FLOWER_SPECIES,
+  type FlowerSpeciesId,
+  MOOD_THEMES,
+  type MoodThemeId,
+} from './types/theme';
 import { generateDemoTrack } from './utils/demoAudio';
 import { parseLrc } from './utils/lrcParser';
+import { autoTimePlainLyrics, searchSyncedLyrics } from './utils/lyricsSearch';
 import {
   getLibrary,
   isSongFavorite,
@@ -41,6 +47,7 @@ export function App() {
   const [themeId, setThemeId] = useState<MoodThemeId>('rose-dusk');
   const [flowerId, setFlowerId] = useState<FlowerSpeciesId>('rose-up');
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [library, setLibrary] = useState<{ favorites: SavedSong[]; recents24h: SavedSong[] }>(() =>
     getLibrary()
   );
@@ -113,7 +120,52 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    loadDemo();
+    const params = new URLSearchParams(window.location.search);
+    const sharedVideo = params.get('v');
+    const sharedTheme = params.get('t') as MoodThemeId | null;
+    const sharedFlower = params.get('f') as FlowerSpeciesId | null;
+    const sharedOffset = parseFloat(params.get('o') ?? '');
+    const sharedTitle = params.get('title') ?? '';
+    const sharedArtist = params.get('artist') ?? '';
+
+    if (sharedTheme && sharedTheme in MOOD_THEMES) {
+      setThemeId(sharedTheme);
+    }
+    if (sharedFlower && FLOWER_SPECIES.some((s) => s.id === sharedFlower)) {
+      setFlowerId(sharedFlower);
+    }
+    if (!Number.isNaN(sharedOffset)) {
+      setOffsetSec(sharedOffset);
+    }
+
+    if (sharedVideo && /^[a-zA-Z0-9_-]{11}$/.test(sharedVideo)) {
+      const thumb = `https://i.ytimg.com/vi/${sharedVideo}/hqdefault.jpg`;
+      setMediaSource({ type: 'youtube', videoId: sharedVideo });
+      setMeta({
+        title: sharedTitle || 'Shared Track',
+        artist: sharedArtist || 'YouTube',
+        coverUrl: thumb,
+      });
+      setIsDemoReady(true);
+
+      if (sharedTitle) {
+        searchSyncedLyrics(sharedTitle, sharedArtist, 0).then((matches) => {
+          const synced = matches.find((m) => Boolean(m.syncedLyrics));
+          const lrc = synced?.syncedLyrics
+            ? synced.syncedLyrics
+            : matches[0]?.plainLyrics
+              ? autoTimePlainLyrics(matches[0].plainLyrics, 0)
+              : '';
+          if (lrc) {
+            setLrcText(lrc);
+            setLines(parseLrc(lrc).lines);
+          }
+        });
+      }
+    } else {
+      loadDemo();
+    }
+
     return () => {
       for (const url of objectUrlsRef.current) {
         URL.revokeObjectURL(url);
@@ -225,6 +277,28 @@ export function App() {
     refreshLibrary();
   };
 
+  const handleShareActive = async () => {
+    if (!activeVideoId) return;
+    const url = new URL(window.location.href);
+    url.search = '';
+    url.searchParams.set('v', activeVideoId);
+    url.searchParams.set('t', themeId);
+    url.searchParams.set('f', flowerId);
+    if (offsetSec !== 0) url.searchParams.set('o', String(offsetSec));
+    if (meta.title) url.searchParams.set('title', meta.title);
+    if (meta.artist) url.searchParams.set('artist', meta.artist);
+
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      setToastMsg('Share link copied to clipboard');
+      window.setTimeout(() => setToastMsg(null), 2600);
+    } catch {
+      window.history.replaceState(null, '', url.toString());
+      setToastMsg('Share URL updated in address bar');
+      window.setTimeout(() => setToastMsg(null), 2600);
+    }
+  };
+
   const handleToggleSavedFavorite = (song: SavedSong) => {
     toggleFavoriteSong({
       videoId: song.videoId,
@@ -319,6 +393,7 @@ export function App() {
           canFavorite={Boolean(activeVideoId)}
           isFavorite={activeIsFavorite}
           onToggleFavorite={handleToggleActiveFavorite}
+          onShareClick={handleShareActive}
           onEditClick={() => openStudio('files')}
         />
       </header>
@@ -398,6 +473,12 @@ export function App() {
           onOpenStudio={() => openStudio('files')}
         />
       </footer>
+
+      {toastMsg && (
+        <div className="stage-toast" role="status">
+          {toastMsg}
+        </div>
+      )}
 
       <TrackStudioModal
         isOpen={studioOpen}

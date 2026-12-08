@@ -1,4 +1,4 @@
-import { Disc3, Heart, Pencil } from 'lucide-react';
+import { Disc3, Heart, Pencil, Share2 } from 'lucide-react';
 import type { TrackMeta } from '../types/lyrics';
 
 interface NowPlayingCardProps {
@@ -9,6 +9,7 @@ interface NowPlayingCardProps {
   canFavorite: boolean;
   isFavorite: boolean;
   onToggleFavorite: () => void;
+  onShareClick: () => void;
   onEditClick: () => void;
 }
 
@@ -20,6 +21,7 @@ export function NowPlayingCard({
   canFavorite,
   isFavorite,
   onToggleFavorite,
+  onShareClick,
   onEditClick,
 }: NowPlayingCardProps) {
   const progress = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
@@ -46,15 +48,26 @@ export function NowPlayingCard({
       </div>
 
       {canFavorite && (
-        <button
-          type="button"
-          className={`now-playing-edit ${isFavorite ? 'is-favorited' : controlsVisible ? 'is-visible' : 'is-subtle'}`}
-          onClick={onToggleFavorite}
-          title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
-          aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
-        >
-          <Heart size={13} fill={isFavorite ? 'currentColor' : 'none'} />
-        </button>
+        <>
+          <button
+            type="button"
+            className={`now-playing-edit ${isFavorite ? 'is-favorited' : controlsVisible ? 'is-visible' : 'is-subtle'}`}
+            onClick={onToggleFavorite}
+            title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+            aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+          >
+            <Heart size={13} fill={isFavorite ? 'currentColor' : 'none'} />
+          </button>
+          <button
+            type="button"
+            className={`now-playing-edit ${controlsVisible ? 'is-visible' : 'is-subtle'}`}
+            onClick={onShareClick}
+            title="Copy shareable link with flower & theme"
+            aria-label="Share song link"
+          >
+            <Share2 size={13} />
+          </button>
+        </>
       )}
 
       <button

@@ -997,6 +997,21 @@ body,
   }
 }
 
+.stage-toast {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
+  z-index: 60;
+  padding: 9px 15px;
+  border-radius: 999px;
+  background: rgba(14, 16, 28, 0.85);
+  border: 1px solid rgba(249, 223, 159, 0.35);
+  color: var(--warm-white);
+  font-size: 0.78rem;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
 /* Bottom Controls */
 .stage-controls {
   position: absolute;
