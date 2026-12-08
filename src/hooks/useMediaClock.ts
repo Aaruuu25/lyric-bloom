@@ -135,9 +135,16 @@ export function useMediaClock(source: MediaSource): MediaClockState {
       setIsBuffering(true);
       if (ytReadyRef.current && ytPlayerRef.current) {
         ytPlayerRef.current.loadVideoById(ytVideoId);
+        ytPlayerRef.current.playVideo();
       } else {
         pendingYtVideoRef.current = ytVideoId;
       }
+
+      // Safety fallback if mobile browser blocks autoplay and leaves player cued/unstarted
+      const timer = window.setTimeout(() => {
+        setIsBuffering(false);
+      }, 2500);
+      return () => window.clearTimeout(timer);
     }
   }, [sourceType, audioSrc, ytVideoId]);
 

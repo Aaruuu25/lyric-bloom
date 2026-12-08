@@ -187,6 +187,27 @@ export function App() {
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
+  // Lock-screen & notification MediaSession metadata + controls on mobile
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return;
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: meta.title || 'Untitled Track',
+      artist: meta.artist || 'Unknown Artist',
+      artwork: meta.coverUrl ? [{ src: meta.coverUrl }] : [],
+    });
+    navigator.mediaSession.setActionHandler('play', () => {
+      play();
+    });
+    navigator.mediaSession.setActionHandler('pause', () => {
+      pause();
+    });
+    navigator.mediaSession.setActionHandler('seekto', (details) => {
+      if (typeof details.seekTime === 'number') {
+        seek(details.seekTime);
+      }
+    });
+  }, [meta.title, meta.artist, meta.coverUrl, play, pause, seek]);
+
   const toggleFullscreen = useCallback(async () => {
     if (!document.fullscreenElement) {
       await stageRef.current?.requestFullscreen?.();
@@ -242,6 +263,22 @@ export function App() {
       offsetSec: 0,
       themeId,
       flowerId,
+    });
+    refreshLibrary();
+  };
+
+  const handleUpdateYouTubeLyrics = (
+    videoId: string,
+    updatedMeta: TrackMeta,
+    newLrcText: string,
+    parsedLines: LyricLine[]
+  ) => {
+    setMeta(updatedMeta);
+    setLrcText(newLrcText);
+    setLines(parsedLines);
+    updateSavedSongSettings(videoId, {
+      meta: updatedMeta,
+      lrcText: newLrcText,
     });
     refreshLibrary();
   };
@@ -500,6 +537,7 @@ export function App() {
         onUpdateMeta={setMeta}
         onUploadAudio={handleUploadAudio}
         onSelectYouTube={handleSelectYouTube}
+        onUpdateYouTubeLyrics={handleUpdateYouTubeLyrics}
         onApplyLrc={handleApplyLrc}
         onLoadDemo={loadDemo}
         onPlayFromStart={handlePlayFromStart}

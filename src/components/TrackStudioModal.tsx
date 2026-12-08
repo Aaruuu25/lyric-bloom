@@ -53,6 +53,12 @@ interface TrackStudioModalProps {
     lrcText: string,
     lines: LyricLine[]
   ) => void;
+  onUpdateYouTubeLyrics: (
+    videoId: string,
+    meta: TrackMeta,
+    lrcText: string,
+    lines: LyricLine[]
+  ) => void;
   onApplyLrc: (lrcText: string, lines: LyricLine[], parsedMeta: Partial<TrackMeta>) => void;
   onLoadDemo: () => void;
   onPlayFromStart: () => Promise<void>;
@@ -85,6 +91,7 @@ export function TrackStudioModal({
   onUpdateMeta,
   onUploadAudio,
   onSelectYouTube,
+  onUpdateYouTubeLyrics,
   onApplyLrc,
   onLoadDemo,
   onPlayFromStart,
@@ -215,7 +222,7 @@ export function TrackStudioModal({
 
   const handlePickYouTube = async (item: YouTubeSearchResult) => {
     setLoadingVideoId(item.videoId);
-    setLyricStatus(null);
+    setLyricStatus('Loading stream & searching lyrics…');
     setLyricMatches([]);
 
     const { artistGuess, titleGuess } = cleanTrackQuery(item.title, item.channel);
@@ -224,6 +231,14 @@ export function TrackStudioModal({
       artist: artistGuess || item.channel,
       coverUrl: item.thumbnailUrl,
     };
+
+    // Start YouTube playback immediately inside the user tap gesture (critical for mobile)
+    setDraftTitle(chosenMeta.title);
+    setDraftArtist(chosenMeta.artist);
+    setDraftCover(chosenMeta.coverUrl);
+    setDraftLrc('');
+    onChangeOffset(0);
+    onSelectYouTube(item.videoId, chosenMeta, '', []);
 
     let chosenLrc = '';
     try {
@@ -261,10 +276,8 @@ export function TrackStudioModal({
     const parsed = parseLrc(chosenLrc, item.durationSec);
     setDraftTitle(chosenMeta.title);
     setDraftArtist(chosenMeta.artist);
-    setDraftCover(chosenMeta.coverUrl);
     setDraftLrc(chosenLrc);
-    onChangeOffset(0);
-    onSelectYouTube(item.videoId, chosenMeta, chosenLrc, parsed.lines);
+    onUpdateYouTubeLyrics(item.videoId, chosenMeta, chosenLrc, parsed.lines);
     setLoadingVideoId(null);
     if (chosenLrc) {
       onClose();
