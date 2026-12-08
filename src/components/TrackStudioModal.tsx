@@ -18,7 +18,12 @@ import {
 } from 'lucide-react';
 import type { LyricLine, LyricMatch, TrackMeta, YouTubeSearchResult } from '../types/lyrics';
 import { exportLrc, formatLrcTime, parseLrc } from '../utils/lrcParser';
-import { cleanTrackQuery, extractYouTubeVideoId, searchSyncedLyrics } from '../utils/lyricsSearch';
+import {
+  autoTimePlainLyrics,
+  cleanTrackQuery,
+  extractYouTubeVideoId,
+  searchSyncedLyrics,
+} from '../utils/lyricsSearch';
 import { formatRelativeTime, type SavedSong } from '../utils/songLibrary';
 
 export type StudioTab = 'youtube' | 'library' | 'files' | 'tap';
@@ -235,10 +240,19 @@ export function TrackStudioModal({
         };
         setLyricStatus(`Synced lyrics found (${synced.artistName} — ${synced.trackName})`);
       } else if (matches[0]?.plainLyrics) {
-        setPlainLyrics(matches[0].plainLyrics);
-        setLyricStatus('Only unsynced lyrics found — switch to Tap-Along Timer to time them.');
+        const plainMatch = matches[0];
+        setPlainLyrics(plainMatch.plainLyrics!);
+        chosenLrc = autoTimePlainLyrics(plainMatch.plainLyrics!, item.durationSec);
+        chosenMeta = {
+          title: plainMatch.trackName || chosenMeta.title,
+          artist: plainMatch.artistName || chosenMeta.artist,
+          coverUrl: item.thumbnailUrl,
+        };
+        setLyricStatus(
+          `Auto-timed plain lyrics (${plainMatch.artistName} — ${plainMatch.trackName}). Use Sync -/+ or Tap-Along to fine-tune.`
+        );
       } else {
-        setLyricStatus('No synced lyrics found on LRCLIB — you can paste or tap lyrics.');
+        setLyricStatus('No lyrics found automatically — paste lyrics or use Tap-Along.');
       }
     } catch {
       setLyricStatus('Could not fetch lyrics automatically — you can paste or tap lyrics.');
@@ -267,8 +281,15 @@ export function TrackStudioModal({
       });
       onClose();
     } else if (match.plainLyrics) {
+      const autoLrc = autoTimePlainLyrics(match.plainLyrics, duration);
+      const parsed = parseLrc(autoLrc, duration);
       setPlainLyrics(match.plainLyrics);
-      setTab('tap');
+      setDraftLrc(autoLrc);
+      onApplyLrc(autoLrc, parsed.lines, {
+        title: match.trackName,
+        artist: match.artistName,
+      });
+      onClose();
     }
   };
 
