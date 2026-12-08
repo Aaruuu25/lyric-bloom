@@ -87,6 +87,7 @@ export interface MediaClockState {
   pause: () => void;
   togglePlay: () => Promise<void>;
   seek: (time: number) => void;
+  setVolume: (vol: number) => void;
 }
 
 export function useMediaClock(
@@ -417,6 +418,17 @@ export function useMediaClock(
     [duration, sourceType]
   );
 
+  const setVolume = useCallback(
+    (vol: number) => {
+      const clamped = Math.max(0, Math.min(1, vol));
+      if (audioRef.current) {
+        audioRef.current.volume = clamped;
+      }
+      ytPlayerRef.current?.setVolume?.(Math.round(clamped * 100));
+    },
+    []
+  );
+
   return {
     audioRef,
     ytContainerRef,
@@ -429,5 +441,6 @@ export function useMediaClock(
     pause,
     togglePlay,
     seek,
+    setVolume,
   };
 }

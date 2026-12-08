@@ -53,6 +53,9 @@ export function App() {
   const [themeId, setThemeId] = useState<MoodThemeId>('rose-dusk');
   const [flowerId, setFlowerId] = useState<FlowerSpeciesId>('rose-up');
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [pureGarden, setPureGarden] = useState(false);
+  const [sleepEndAt, setSleepEndAt] = useState<number | null>(null);
+  const [sleepMinutesLeft, setSleepMinutesLeft] = useState<number | null>(null);
   const [autoPlayMode, setAutoPlayMode] = useState<'off' | 'queue' | 'shuffle'>('queue');
   const [upNextDismissed, setUpNextDismissed] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -82,6 +85,7 @@ export function App() {
     play,
     pause,
     seek,
+    setVolume,
   } = useMediaClock(mediaSource, () => onTrackEndedRef.current());
 
   const controlsVisible = useIdleVisibility(isPlaying, studioOpen || connectedOpen || lyricsOpen, 3000);
@@ -111,6 +115,50 @@ export function App() {
   useEffect(() => {
     setUpNextDismissed(false);
   }, [activeVideoId]);
+
+  // Sleep timer with 10-second gentle volume fade-out
+  useEffect(() => {
+    if (!sleepEndAt) {
+      setSleepMinutesLeft(null);
+      setVolume(1);
+      return;
+    }
+
+    const tickSleep = () => {
+      const remainingMs = sleepEndAt - Date.now();
+      if (remainingMs <= 0) {
+        pause();
+        setVolume(1);
+        setSleepEndAt(null);
+        setSleepMinutesLeft(null);
+        setToastMsg('Sleep timer ended');
+        window.setTimeout(() => setToastMsg(null), 3000);
+        return;
+      }
+
+      setSleepMinutesLeft(Math.max(1, Math.ceil(remainingMs / 60000)));
+      if (remainingMs <= 10000) {
+        setVolume(remainingMs / 10000);
+      } else {
+        setVolume(1);
+      }
+    };
+
+    tickSleep();
+    const id = window.setInterval(tickSleep, 500);
+    return () => window.clearInterval(id);
+  }, [sleepEndAt, pause, setVolume]);
+
+  const handleSetSleepTimer = useCallback((minutes: number | null) => {
+    if (minutes === null) {
+      setSleepEndAt(null);
+      setToastMsg('Sleep timer off');
+    } else {
+      setSleepEndAt(Date.now() + minutes * 60000);
+      setToastMsg(`Sleep timer set for ${minutes} min`);
+    }
+    window.setTimeout(() => setToastMsg(null), 2400);
+  }, []);
 
   // Auto-fallback to next playable YouTube search result if an owner restricts embedding
   useEffect(() => {
@@ -368,6 +416,9 @@ export function App() {
       } else if (e.key === 'l' || e.key === 'L') {
         e.preventDefault();
         setLyricsOpen((v) => !v);
+      } else if (e.key === 'g' || e.key === 'G') {
+        e.preventDefault();
+        setPureGarden((v) => !v);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -623,16 +674,18 @@ export function App() {
         )}
       </main>
 
-      {/* Lower-third cinematic lyrics */}
-      <section className="stage-lower-third" aria-label="Lyrics">
-        <LyricStage
-          lines={lines}
-          currentTime={currentTime}
-          offsetSec={offsetSec}
-          isPlaying={isPlaying}
-          reducedMotion={reducedMotion}
-        />
-      </section>
+      {/* Lower-third cinematic lyrics (hidden in Pure Garden mode) */}
+      {!pureGarden && (
+        <section className="stage-lower-third" aria-label="Lyrics">
+          <LyricStage
+            lines={lines}
+            currentTime={currentTime}
+            offsetSec={offsetSec}
+            isPlaying={isPlaying}
+            reducedMotion={reducedMotion}
+          />
+        </section>
+      )}
 
       {/* Bottom controls */}
       <footer className="stage-controls">
@@ -649,10 +702,14 @@ export function App() {
           offsetSec={offsetSec}
           isRoomConnected={room.status === 'connected'}
           autoPlayMode={autoPlayMode}
+          pureGarden={pureGarden}
+          sleepMinutesLeft={sleepMinutesLeft}
           onTogglePlay={handleUserTogglePlay}
           onSeek={handleUserSeek}
           onToggleFullscreen={toggleFullscreen}
           onToggleReducedMotion={() => setReducedMotion((v) => !v)}
+          onTogglePureGarden={() => setPureGarden((v) => !v)}
+          onSetSleepTimer={handleSetSleepTimer}
           onCycleAutoPlay={cycleAutoPlay}
           onSelectTheme={handleSelectTheme}
           onSelectFlower={handleSelectFlower}

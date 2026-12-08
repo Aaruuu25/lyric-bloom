@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import {
+  Eye,
+  EyeOff,
   FileText,
   Flower2,
   Heart,
   ListMusic,
   Maximize2,
   Minimize2,
+  Moon,
   Pause,
   Play,
   Radio,
@@ -35,10 +38,14 @@ interface PlayerControlsProps {
   offsetSec: number;
   isRoomConnected: boolean;
   autoPlayMode: 'off' | 'queue' | 'shuffle';
+  pureGarden: boolean;
+  sleepMinutesLeft: number | null;
   onTogglePlay: () => void;
   onSeek: (time: number) => void;
   onToggleFullscreen: () => void;
   onToggleReducedMotion: () => void;
+  onTogglePureGarden: () => void;
+  onSetSleepTimer: (minutes: number | null) => void;
   onCycleAutoPlay: () => void;
   onSelectTheme: (id: MoodThemeId) => void;
   onSelectFlower: (id: FlowerSpeciesId) => void;
@@ -70,10 +77,14 @@ export function PlayerControls({
   offsetSec,
   isRoomConnected,
   autoPlayMode,
+  pureGarden,
+  sleepMinutesLeft,
   onTogglePlay,
   onSeek,
   onToggleFullscreen,
   onToggleReducedMotion,
+  onTogglePureGarden,
+  onSetSleepTimer,
   onCycleAutoPlay,
   onSelectTheme,
   onSelectFlower,
@@ -140,6 +151,29 @@ export function PlayerControls({
                 <span>{m.label}</span>
               </button>
             ))}
+          </div>
+
+          <div className="garden-popover-header garden-mood-header">
+            <span className="garden-sleep-label">
+              <Moon size={12} /> Sleep Timer
+              {sleepMinutesLeft !== null ? ` • ${sleepMinutesLeft}m left` : ''}
+            </span>
+          </div>
+          <div className="garden-sleep-row">
+            {[null, 15, 30, 60].map((mins) => {
+              const active =
+                mins === null ? sleepMinutesLeft === null : sleepMinutesLeft !== null && Math.abs(sleepMinutesLeft - mins) <= 15 && (mins === 15 ? sleepMinutesLeft <= 15 : mins === 30 ? sleepMinutesLeft > 15 && sleepMinutesLeft <= 30 : sleepMinutesLeft > 30);
+              return (
+                <button
+                  key={String(mins)}
+                  type="button"
+                  className={`garden-mood-pill ${active ? 'is-active' : ''}`}
+                  onClick={() => onSetSleepTimer(mins)}
+                >
+                  {mins === null ? 'Off' : `${mins}m`}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -275,6 +309,16 @@ export function PlayerControls({
           title="Search YouTube"
         >
           <Search size={16} />
+        </button>
+
+        <button
+          type="button"
+          className={`ctrl-btn ${pureGarden ? 'is-active' : ''}`}
+          onClick={onTogglePureGarden}
+          aria-label={pureGarden ? 'Show lyrics' : 'Pure Garden mode (hide lyrics)'}
+          title={pureGarden ? 'Show Lyrics (G)' : 'Pure Garden: Hide Lyrics (G)'}
+        >
+          {pureGarden ? <EyeOff size={15} /> : <Eye size={15} />}
         </button>
 
         <button
