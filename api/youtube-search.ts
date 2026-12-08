@@ -120,6 +120,7 @@ export async function searchYouTube(query: string): Promise<YouTubeItem[]> {
 
   const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(trimmed)}&sp=EgIQAQ%253D%253D`;
   const resp = await fetch(searchUrl, {
+    signal: AbortSignal.timeout(6500),
     headers: {
       'User-Agent':
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -149,17 +150,45 @@ export async function searchYouTube(query: string): Promise<YouTubeItem[]> {
   return extractVideosFromYtInitialData(parsed);
 }
 
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_REQ = 30;
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function checkRateLimit(req: IncomingMessage): boolean {
+  const fwd = req.headers['x-forwarded-for'];
+  const ip =
+    (typeof fwd === 'string' ? fwd.split(',')[0].trim() : req.socket?.remoteAddress) || 'unknown';
+  const now = Date.now();
+  const bucket = rateBuckets.get(ip);
+  if (!bucket || now >= bucket.resetAt) {
+    if (rateBuckets.size > 500) rateBuckets.clear();
+    rateBuckets.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return true;
+  }
+  if (bucket.count >= RATE_MAX_REQ) return false;
+  bucket.count += 1;
+  return true;
+}
+
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+
   const auth = await requireApiAuth(req, res);
   if (!auth) return;
 
-  const url = new URL(req.url ?? '/', 'http://localhost');
-  const q = url.searchParams.get('q') ?? '';
+  if (!checkRateLimit(req)) {
+    res.statusCode = 429;
+    res.end(JSON.stringify({ error: 'Too many requests. Please slow down.', items: [] }));
+    return;
+  }
 
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  if (!q.trim()) {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  const q = (url.searchParams.get('q') ?? '').trim();
+
+  if (!q || q.length > 160) {
     res.statusCode = 400;
-    res.end(JSON.stringify({ error: 'Missing query parameter q' }));
+    res.end(JSON.stringify({ error: 'Query must be between 1 and 160 characters.', items: [] }));
     return;
   }
 
@@ -168,13 +197,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     res.statusCode = 200;
     res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
     res.end(JSON.stringify({ items }));
-  } catch (err) {
+  } catch {
     res.statusCode = 502;
-    res.end(
-      JSON.stringify({
-        error: err instanceof Error ? err.message : 'YouTube search failed',
-        items: [],
-      })
-    );
+    res.end(JSON.stringify({ error: 'YouTube search temporarily unavailable.', items: [] }));
   }
 }

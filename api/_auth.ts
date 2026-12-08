@@ -16,6 +16,8 @@ function getBearerToken(req: IncomingMessage): string | null {
 function sendJson(res: ServerResponse, statusCode: number, body: Record<string, unknown>) {
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'no-store');
   res.end(JSON.stringify(body));
 }
 

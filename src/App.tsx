@@ -24,6 +24,7 @@ import {
 import { type ClipRecorderHandle, startClipRecording } from './utils/clipRecorder';
 import { parseLrc } from './utils/lrcParser';
 import { autoTimePlainLyrics, searchSyncedLyrics } from './utils/lyricsSearch';
+import { sanitizeImageUrl } from './utils/sanitize';
 import {
   getLibrary,
   isSongFavorite,
@@ -717,13 +718,16 @@ export function App() {
 
       {/* Atmospheric layers */}
       <div className="bg-midnight" aria-hidden="true" />
-      {meta.coverUrl && (
-        <div
-          className="bg-cover-wash"
-          style={{ backgroundImage: `url("${meta.coverUrl}")` }}
-          aria-hidden="true"
-        />
-      )}
+      {(() => {
+        const safeCover = sanitizeImageUrl(meta.coverUrl);
+        return safeCover ? (
+          <div
+            className="bg-cover-wash"
+            style={{ backgroundImage: `url("${safeCover}")` }}
+            aria-hidden="true"
+          />
+        ) : null;
+      })()}
       <div className="bg-center-aura" aria-hidden="true" />
       <FlowerCanvas
         currentTime={currentTime}

@@ -2,6 +2,14 @@ import { createClient, type RealtimeChannel, type SupabaseClient } from '@supaba
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TrackMeta } from '../types/lyrics';
 import type { FlowerSpeciesId, MoodThemeId } from '../types/theme';
+import {
+  isValidYouTubeId,
+  sanitizeFlowerId,
+  sanitizeImageUrl,
+  sanitizeSupabaseUrl,
+  sanitizeText,
+  sanitizeThemeId,
+} from '../utils/sanitize';
 
 export type RoomRole = 'host' | 'guest' | null;
 export type ConnectionStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'error';
@@ -63,9 +71,10 @@ export function getSavedSupabaseCreds(): SupabaseCreds {
 
 export function saveSupabaseCreds(creds: SupabaseCreds): void {
   try {
+    const safeUrl = sanitizeSupabaseUrl(creds.url);
     localStorage.setItem(
       CREDS_STORAGE_KEY,
-      JSON.stringify({ url: creds.url.trim(), anonKey: creds.anonKey.trim() })
+      JSON.stringify({ url: safeUrl, anonKey: creds.anonKey.trim() })
     );
   } catch {
     // ignore
@@ -147,8 +156,9 @@ export function useConnectedRoom({
       }
 
       const activeCreds = getSavedSupabaseCreds();
-      if (!activeCreds.url || !activeCreds.anonKey) {
-        setErrorMsg('Add your Supabase URL & Anon Key to connect screens.');
+      const safeSupabaseUrl = sanitizeSupabaseUrl(activeCreds.url);
+      if (!safeSupabaseUrl || !activeCreds.anonKey) {
+        setErrorMsg('Enter a valid https:// Supabase URL & Anon Key to connect screens.');
         setStatus('error');
         return;
       }
@@ -195,10 +205,28 @@ export function useConnectedRoom({
         .on('broadcast', { event: 'track_snapshot' }, ({ payload }) => {
           const snap = payload as TrackSnapshotPayload;
           if (!snap || snap.senderId === senderIdRef.current) return;
-          const latency = snap.isPlaying ? Math.min(1.5, Math.max(0, (Date.now() - snap.sentAt) / 1000)) : 0;
+          const latency = snap.isPlaying
+            ? Math.min(1.5, Math.max(0, (Date.now() - snap.sentAt) / 1000))
+            : 0;
           liveRef.current.onApplySnapshot({
             ...snap,
-            position: snap.position + latency,
+            videoId: isValidYouTubeId(snap.videoId) ? snap.videoId : null,
+            meta: {
+              title: sanitizeText(snap.meta?.title, 120, 'Shared Track'),
+              artist: sanitizeText(snap.meta?.artist, 120, 'Unknown Artist'),
+              coverUrl: sanitizeImageUrl(snap.meta?.coverUrl),
+            },
+            lrcText: typeof snap.lrcText === 'string' ? snap.lrcText.slice(0, 50_000) : '',
+            offsetSec:
+              typeof snap.offsetSec === 'number' && Number.isFinite(snap.offsetSec)
+                ? Math.max(-30, Math.min(30, snap.offsetSec))
+                : 0,
+            themeId: sanitizeThemeId(snap.themeId),
+            flowerId: sanitizeFlowerId(snap.flowerId),
+            position:
+              typeof snap.position === 'number' && Number.isFinite(snap.position)
+                ? Math.max(0, snap.position + latency)
+                : 0,
           });
         })
         .on('broadcast', { event: 'transport' }, ({ payload }) => {

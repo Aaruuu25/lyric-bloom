@@ -1,5 +1,13 @@
 import type { TrackMeta } from '../types/lyrics';
 import type { FlowerSpeciesId, LyricFontId, MoodThemeId } from '../types/theme';
+import {
+  isValidYouTubeId,
+  sanitizeFlowerId,
+  sanitizeFontId,
+  sanitizeImageUrl,
+  sanitizeText,
+  sanitizeThemeId,
+} from './sanitize';
 
 export interface SavedSong {
   id: string; // e.g. `yt:${videoId}`
@@ -175,20 +183,28 @@ export function importLibraryJson(rawJson: string): { added: number; total: numb
   for (const item of incomingList) {
     if (!item || typeof item !== 'object') continue;
     const s = item as Partial<SavedSong>;
-    if (!s.videoId || !s.meta?.title) continue;
+    if (!isValidYouTubeId(s.videoId) || !s.meta?.title) continue;
     const id = `yt:${s.videoId}`;
     if (!byId.has(id)) added++;
     byId.set(id, {
       id,
       sourceType: 'youtube',
       videoId: s.videoId,
-      meta: s.meta,
-      lrcText: s.lrcText ?? '',
-      offsetSec: typeof s.offsetSec === 'number' ? s.offsetSec : 0,
-      themeId: s.themeId ?? 'rose-dusk',
-      flowerId: s.flowerId,
-      collection: s.collection,
-      playedAt: typeof s.playedAt === 'number' ? s.playedAt : Date.now(),
+      meta: {
+        title: sanitizeText(s.meta.title, 120, 'Untitled Track'),
+        artist: sanitizeText(s.meta.artist, 120, 'Unknown Artist'),
+        coverUrl: sanitizeImageUrl(s.meta.coverUrl),
+      },
+      lrcText: typeof s.lrcText === 'string' ? s.lrcText.slice(0, 50_000) : '',
+      offsetSec:
+        typeof s.offsetSec === 'number' && Number.isFinite(s.offsetSec)
+          ? Math.max(-30, Math.min(30, s.offsetSec))
+          : 0,
+      themeId: sanitizeThemeId(s.themeId),
+      flowerId: s.flowerId ? sanitizeFlowerId(s.flowerId) : undefined,
+      fontId: s.fontId ? sanitizeFontId(s.fontId) : undefined,
+      collection: s.collection ? sanitizeText(s.collection, 32) || undefined : undefined,
+      playedAt: typeof s.playedAt === 'number' && Number.isFinite(s.playedAt) ? s.playedAt : Date.now(),
       isFavorite: Boolean(s.isFavorite),
     });
   }
