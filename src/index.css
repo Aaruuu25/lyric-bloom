@@ -328,7 +328,7 @@ body,
 .constellation-word {
   position: absolute;
   font-family: var(--font-serif);
-  font-size: clamp(1.25rem, 2.7vw, 2.25rem);
+  font-size: calc(clamp(1.12rem, 2.55vw, 2.2rem) * var(--word-scale, 1));
   font-weight: 500;
   line-height: 1.1;
   letter-spacing: 0.02em;

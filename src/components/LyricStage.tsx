@@ -46,7 +46,7 @@ function hashWord(str: string, idx: number): number {
   return (h >>> 0) / 4294967295;
 }
 
-function buildWordNodes(line: LyricLine): WordNode[] {
+function buildWordNodes(line: LyricLine): { nodes: WordNode[]; densityScale: number } {
   let rawWords: { text: string; startTime: number; endTime: number }[] = [];
 
   if (line.words && line.words.length > 0) {
@@ -74,31 +74,72 @@ function buildWordNodes(line: LyricLine): WordNode[] {
   }
 
   const count = rawWords.length;
-  if (count === 0) return [];
+  if (count === 0) return { nodes: [], densityScale: 1 };
 
-  const padX = count <= 3 ? 220 : count <= 5 ? 140 : 85;
-  const spanX = VIEW_W - padX * 2;
+  const totalChars = rawWords.reduce((sum, w) => sum + w.text.length, 0);
+  const useTwoRows = count > 7 || totalChars > 44;
+  const densityScale = count > 11 || totalChars > 64 ? 0.78 : useTwoRows ? 0.88 : 1;
 
-  return rawWords.map((w, idx) => {
-    const t = count === 1 ? 0.5 : idx / (count - 1);
+  if (!useTwoRows) {
+    const padX = count <= 3 ? 220 : count <= 5 ? 140 : 95;
+    const spanX = VIEW_W - padX * 2;
+
+    const nodes = rawWords.map((w, idx) => {
+      const t = count === 1 ? 0.5 : idx / (count - 1);
+      const h = hashWord(w.text, idx);
+
+      const wave = Math.sin(t * Math.PI * 2.2 + h * 1.4) * 32;
+      const stepZig = (idx % 2 === 0 ? -1 : 1) * (11 + h * 15);
+      const baseX = padX + t * spanX;
+      const baseY = Math.max(66, Math.min(VIEW_H - 34, 128 + wave + stepZig));
+
+      return {
+        ...w,
+        baseX,
+        baseY,
+        phase: h * Math.PI * 2 + idx * 0.85,
+        floatAmpX: 3.5 + h * 3.5,
+        floatAmpY: 6.5 + h * 5.5,
+        tiltDeg: (h - 0.5) * 4.2,
+      };
+    });
+
+    return { nodes, densityScale };
+  }
+
+  // Two-tier staggered constellation for dense lines so words never crowd on phones
+  const splitIdx = Math.ceil(count / 2);
+  const row1Count = splitIdx;
+  const row2Count = count - splitIdx;
+
+  const nodes = rawWords.map((w, idx) => {
+    const isRow1 = idx < splitIdx;
+    const rowIdx = isRow1 ? idx : idx - splitIdx;
+    const rowTotal = isRow1 ? row1Count : row2Count;
+    const t = rowTotal <= 1 ? 0.5 : rowIdx / (rowTotal - 1);
     const h = hashWord(w.text, idx);
 
-    // Line-graph contour: alternating melodic peaks & valleys with organic wave
-    const wave = Math.sin(t * Math.PI * 2.2 + h * 1.4) * 34;
-    const stepZig = (idx % 2 === 0 ? -1 : 1) * (12 + h * 16);
+    const padX = rowTotal <= 4 ? 150 : 95;
+    const spanX = VIEW_W - padX * 2;
     const baseX = padX + t * spanX;
-    const baseY = Math.max(66, Math.min(VIEW_H - 36, 128 + wave + stepZig));
+
+    const rowCenterY = isRow1 ? 82 : 172;
+    const wave = Math.sin(t * Math.PI * 1.8 + h) * 14;
+    const stepZig = (rowIdx % 2 === 0 ? -1 : 1) * (8 + h * 8);
+    const baseY = Math.max(54, Math.min(VIEW_H - 22, rowCenterY + wave + stepZig));
 
     return {
       ...w,
       baseX,
       baseY,
       phase: h * Math.PI * 2 + idx * 0.85,
-      floatAmpX: 3.5 + h * 3.5,
-      floatAmpY: 6.5 + h * 5.5,
-      tiltDeg: (h - 0.5) * 4.2,
+      floatAmpX: 2.5 + h * 2.5,
+      floatAmpY: 4.5 + h * 4,
+      tiltDeg: (h - 0.5) * 3.2,
     };
   });
+
+  return { nodes, densityScale };
 }
 
 function getAnimatedPoint(
@@ -136,9 +177,9 @@ function buildSmoothRibbonPath(points: { x: number; y: number }[]): string {
   return d;
 }
 
-const wordNodeCache = new Map<string, WordNode[]>();
+const wordNodeCache = new Map<string, { nodes: WordNode[]; densityScale: number }>();
 
-function getWordNodesCached(line: LyricLine): WordNode[] {
+function getWordNodesCached(line: LyricLine): { nodes: WordNode[]; densityScale: number } {
   const key = `${line.id}:${line.startTime}:${line.endTime}:${line.text}`;
   const cached = wordNodeCache.get(key);
   if (cached) return cached;
@@ -156,7 +197,7 @@ function renderConstellation(
   reducedMotion: boolean,
   exitProgress = 0
 ) {
-  const nodes = getWordNodesCached(line);
+  const { nodes, densityScale } = getWordNodesCached(line);
   if (nodes.length === 0) return null;
 
   const isExiting = exitProgress > 0;
@@ -190,17 +231,20 @@ function renderConstellation(
   const tipPoint =
     visiblePoints.length > 0 ? visiblePoints[visiblePoints.length - 1] : null;
 
-  const containerStyle: React.CSSProperties = isExiting
-    ? reducedMotion
-      ? { opacity: 1 - exitEased }
-      : {
-          opacity: 1 - exitEased,
-          transform: `translate3d(0, ${(-exitEased * 44).toFixed(1)}px, 0) scale(${(
-            1 +
-            exitEased * 0.04
-          ).toFixed(3)})`,
-        }
-    : {};
+  const containerStyle = {
+    ['--word-scale' as string]: densityScale,
+    ...(isExiting
+      ? reducedMotion
+        ? { opacity: 1 - exitEased }
+        : {
+            opacity: 1 - exitEased,
+            transform: `translate3d(0, ${(-exitEased * 44).toFixed(1)}px, 0) scale(${(
+              1 +
+              exitEased * 0.04
+            ).toFixed(3)})`,
+          }
+      : {}),
+  } as React.CSSProperties;
 
   return (
     <div
