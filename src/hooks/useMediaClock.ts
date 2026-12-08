@@ -304,13 +304,20 @@ export function useMediaClock(source: MediaSource): MediaClockState {
 
           if (Math.abs(raw - lastYtRawRef.current) > 0.001) {
             lastYtRawRef.current = raw;
-            if (Math.abs(raw - interpTimeRef.current) > 0.16) {
+            if (Math.abs(raw - interpTimeRef.current) > 0.12) {
               interpTimeRef.current = raw;
             } else {
-              interpTimeRef.current = interpTimeRef.current * 0.7 + raw * 0.3;
+              interpTimeRef.current = interpTimeRef.current * 0.55 + raw * 0.45;
             }
-          } else {
-            interpTimeRef.current += Math.min(0.05, Math.max(0, dt));
+          } else if (!isBuffering) {
+            // Never drift more than 0.20s ahead of YouTube's last reported timestamp
+            const maxLead = lastYtRawRef.current + 0.2;
+            if (interpTimeRef.current < maxLead) {
+              interpTimeRef.current = Math.min(
+                maxLead,
+                interpTimeRef.current + Math.min(0.04, Math.max(0, dt))
+              );
+            }
           }
 
           setCurrentTime(interpTimeRef.current);
@@ -327,7 +334,7 @@ export function useMediaClock(source: MediaSource): MediaClockState {
         rafRef.current = null;
       }
     };
-  }, [isPlaying, sourceType]);
+  }, [isPlaying, isBuffering, sourceType]);
 
   const play = useCallback(async () => {
     if (sourceType === 'youtube') {

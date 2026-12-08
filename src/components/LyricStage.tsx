@@ -4,6 +4,7 @@ interface LyricStageProps {
   lines: LyricLine[];
   currentTime: number;
   offsetSec?: number;
+  isPlaying: boolean;
   reducedMotion: boolean;
 }
 
@@ -318,6 +319,7 @@ export function LyricStage({
   lines,
   currentTime,
   offsetSec = 0,
+  isPlaying,
   reducedMotion,
 }: LyricStageProps) {
   if (lines.length === 0) {
@@ -327,6 +329,7 @@ export function LyricStage({
   const clockTime = currentTime + offsetSec;
 
   let activeLine: LyricLine | null = null;
+  let nextLyricStart: number | null = null;
   const exitingLines: { line: LyricLine; progress: number }[] = [];
 
   for (const line of lines) {
@@ -339,13 +342,34 @@ export function LyricStage({
         line,
         progress: (clockTime - line.endTime) / EXIT_DURATION,
       });
+    } else if (line.startTime > clockTime && nextLyricStart === null) {
+      nextLyricStart = line.startTime;
     }
   }
 
   const lastExiting = exitingLines.length > 0 ? exitingLines[exitingLines.length - 1] : null;
 
   if (!activeLine && !lastExiting) {
-    return <div className="lyric-stage" aria-live="polite" />;
+    if (!isPlaying) {
+      return <div className="lyric-stage" aria-live="polite" />;
+    }
+
+    const timeUntilNext = nextLyricStart !== null ? nextLyricStart - clockTime : 99;
+    const preFade = timeUntilNext < 0.7 ? Math.max(0, timeUntilNext / 0.7) : 1;
+
+    return (
+      <div className="lyric-stage" aria-live="polite">
+        <div className="instrumental-pill" style={{ opacity: preFade }}>
+          <span className="instrumental-bars" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+          </span>
+          <span className="instrumental-label">Instrumental</span>
+        </div>
+      </div>
+    );
   }
 
   return (

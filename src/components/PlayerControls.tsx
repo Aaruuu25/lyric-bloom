@@ -10,11 +10,13 @@ interface PlayerControlsProps {
   reducedMotion: boolean;
   hasMedia: boolean;
   themeId: MoodThemeId;
+  offsetSec: number;
   onTogglePlay: () => void;
   onSeek: (time: number) => void;
   onToggleFullscreen: () => void;
   onToggleReducedMotion: () => void;
   onCycleTheme: () => void;
+  onNudgeOffset: (delta: number) => void;
   onOpenSearch: () => void;
   onOpenStudio: () => void;
 }
@@ -35,11 +37,13 @@ export function PlayerControls({
   reducedMotion,
   hasMedia,
   themeId,
+  offsetSec,
   onTogglePlay,
   onSeek,
   onToggleFullscreen,
   onToggleReducedMotion,
   onCycleTheme,
+  onNudgeOffset,
   onOpenSearch,
   onOpenStudio,
 }: PlayerControlsProps) {
@@ -91,6 +95,34 @@ export function PlayerControls({
         </span>
 
         <div className="ctrl-divider" aria-hidden="true" />
+
+        <div className="ctrl-sync-group" title="Sync lyrics earlier (-0.5s) or later (+0.5s)">
+          <button
+            type="button"
+            className="ctrl-sync-btn"
+            onClick={() => onNudgeOffset(-0.5)}
+            aria-label="Delay lyrics by 0.5 seconds"
+            title="Lyrics too early? Delay -0.5s"
+          >
+            -
+          </button>
+          <span className="ctrl-sync-val">
+            {offsetSec === 0
+              ? 'Sync'
+              : offsetSec > 0
+                ? `+${offsetSec.toFixed(1)}s`
+                : `${offsetSec.toFixed(1)}s`}
+          </span>
+          <button
+            type="button"
+            className="ctrl-sync-btn"
+            onClick={() => onNudgeOffset(0.5)}
+            aria-label="Advance lyrics by 0.5 seconds"
+            title="Lyrics too late? Advance +0.5s"
+          >
+            +
+          </button>
+        </div>
 
         <button
           type="button"

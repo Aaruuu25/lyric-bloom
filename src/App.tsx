@@ -262,6 +262,7 @@ export function App() {
           lines={lines}
           currentTime={currentTime}
           offsetSec={offsetSec}
+          isPlaying={isPlaying}
           reducedMotion={reducedMotion}
         />
       </section>
@@ -277,11 +278,15 @@ export function App() {
           reducedMotion={reducedMotion}
           hasMedia={Boolean(mediaSource)}
           themeId={themeId}
+          offsetSec={offsetSec}
           onTogglePlay={togglePlay}
           onSeek={seek}
           onToggleFullscreen={toggleFullscreen}
           onToggleReducedMotion={() => setReducedMotion((v) => !v)}
           onCycleTheme={cycleTheme}
+          onNudgeOffset={(delta) =>
+            setOffsetSec((prev) => Number((prev + delta).toFixed(2)))
+          }
           onOpenSearch={() => openStudio('youtube')}
           onOpenStudio={() => openStudio('files')}
         />

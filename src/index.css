@@ -344,6 +344,111 @@ body,
     0 0 60px rgba(249, 223, 159, 0.45);
 }
 
+/* Instrumental Indicator */
+.instrumental-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(14, 16, 28, 0.42);
+  border: 1px solid rgba(249, 223, 159, 0.16);
+  backdrop-filter: blur(10px);
+  transition: opacity 0.35s ease;
+}
+
+.instrumental-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 14px;
+}
+
+.instrumental-bars i {
+  display: block;
+  width: 2.5px;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(to top, #eab8c2, #f9df9f);
+  transform-origin: bottom center;
+  animation: eqPulse 1.15s ease-in-out infinite;
+}
+
+.instrumental-bars i:nth-child(2) {
+  animation-delay: 0.22s;
+}
+.instrumental-bars i:nth-child(3) {
+  animation-delay: 0.45s;
+}
+.instrumental-bars i:nth-child(4) {
+  animation-delay: 0.15s;
+}
+
+.reduced-motion .instrumental-bars i {
+  animation: none;
+  transform: scaleY(0.55);
+}
+
+@keyframes eqPulse {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.instrumental-label {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.08rem;
+  letter-spacing: 0.08em;
+  color: rgba(247, 240, 230, 0.78);
+  text-shadow: 0 0 18px rgba(249, 223, 159, 0.35);
+}
+
+/* Live Sync Nudge in Player Controls */
+.ctrl-sync-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.ctrl-sync-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--warm-muted);
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.ctrl-sync-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--warm-white);
+}
+
+.ctrl-sync-val {
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--warm-muted);
+  min-width: 30px;
+  text-align: center;
+}
+
 .lyric-line {
   font-family: var(--font-serif);
   font-size: clamp(1.5rem, 3.6vw, 2.75rem);
