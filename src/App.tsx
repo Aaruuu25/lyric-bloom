@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search, SkipForward, X } from 'lucide-react';
 import { ConnectedModal } from './components/ConnectedModal';
 import { FlowerCanvas } from './components/FlowerCanvas';
+import { LyricsDrawer } from './components/LyricsDrawer';
 import { LyricStage } from './components/LyricStage';
 import { NowPlayingCard } from './components/NowPlayingCard';
 import { PlayerControls } from './components/PlayerControls';
@@ -47,6 +48,7 @@ export function App() {
   const [isDemoReady, setIsDemoReady] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
   const [connectedOpen, setConnectedOpen] = useState(false);
+  const [lyricsOpen, setLyricsOpen] = useState(false);
   const [studioTab, setStudioTab] = useState<StudioTab>('youtube');
   const [themeId, setThemeId] = useState<MoodThemeId>('rose-dusk');
   const [flowerId, setFlowerId] = useState<FlowerSpeciesId>('rose-up');
@@ -82,7 +84,7 @@ export function App() {
     seek,
   } = useMediaClock(mediaSource, () => onTrackEndedRef.current());
 
-  const controlsVisible = useIdleVisibility(isPlaying, studioOpen || connectedOpen, 3000);
+  const controlsVisible = useIdleVisibility(isPlaying, studioOpen || connectedOpen || lyricsOpen, 3000);
   const { sampleBass } = useBassAnalyser(audioRef, mediaSource?.type ?? null, isPlaying);
 
   const activeVideoId = mediaSource?.type === 'youtube' ? mediaSource.videoId : null;
@@ -346,7 +348,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (studioOpen) return;
+    if (studioOpen || connectedOpen || lyricsOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -363,11 +365,14 @@ export function App() {
       } else if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
         toggleFullscreen();
+      } else if (e.key === 'l' || e.key === 'L') {
+        e.preventDefault();
+        setLyricsOpen((v) => !v);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [studioOpen, connectedOpen, handleUserTogglePlay, handleUserSeek, currentTime, toggleFullscreen]);
+  }, [studioOpen, connectedOpen, lyricsOpen, handleUserTogglePlay, handleUserSeek, currentTime, toggleFullscreen]);
 
   const handleUploadAudio = (file: File) => {
     const url = URL.createObjectURL(file);
@@ -655,6 +660,7 @@ export function App() {
             handleChangeOffset(Number((offsetSec + delta).toFixed(2)))
           }
           onOpenConnected={() => setConnectedOpen(true)}
+          onOpenLyrics={() => setLyricsOpen(true)}
           onOpenLibrary={() => openStudio('library')}
           onOpenSearch={() => openStudio('youtube')}
           onOpenStudio={() => openStudio('files')}
@@ -701,6 +707,20 @@ export function App() {
           {toastMsg}
         </div>
       )}
+
+      <LyricsDrawer
+        isOpen={lyricsOpen}
+        onClose={() => setLyricsOpen(false)}
+        lines={lines}
+        currentTime={currentTime}
+        offsetSec={offsetSec}
+        trackTitle={meta.title}
+        onSeekToLine={(time) => handleUserSeek(time)}
+        onNudgeOffset={(delta) =>
+          handleChangeOffset(Number((offsetSec + delta).toFixed(2)))
+        }
+        onOpenEditor={() => openStudio('files')}
+      />
 
       <ConnectedModal
         isOpen={connectedOpen}

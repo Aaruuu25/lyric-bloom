@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  FileText,
   Flower2,
   Heart,
   ListMusic,
@@ -43,6 +44,7 @@ interface PlayerControlsProps {
   onSelectFlower: (id: FlowerSpeciesId) => void;
   onNudgeOffset: (delta: number) => void;
   onOpenConnected: () => void;
+  onOpenLyrics: () => void;
   onOpenLibrary: () => void;
   onOpenSearch: () => void;
   onOpenStudio: () => void;
@@ -77,6 +79,7 @@ export function PlayerControls({
   onSelectFlower,
   onNudgeOffset,
   onOpenConnected,
+  onOpenLyrics,
   onOpenLibrary,
   onOpenSearch,
   onOpenStudio,
@@ -242,6 +245,16 @@ export function PlayerControls({
           }
         >
           {autoPlayMode === 'shuffle' ? <Shuffle size={15} /> : <ListMusic size={15} />}
+        </button>
+
+        <button
+          type="button"
+          className="ctrl-btn"
+          onClick={onOpenLyrics}
+          aria-label="Full lyrics list"
+          title="Full Lyrics (L)"
+        >
+          <FileText size={15} />
         </button>
 
         <button
