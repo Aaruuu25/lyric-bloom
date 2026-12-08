@@ -1,5 +1,5 @@
 import type { TrackMeta } from '../types/lyrics';
-import type { MoodThemeId } from '../types/theme';
+import type { FlowerSpeciesId, MoodThemeId } from '../types/theme';
 
 export interface SavedSong {
   id: string; // e.g. `yt:${videoId}`
@@ -9,6 +9,7 @@ export interface SavedSong {
   lrcText: string;
   offsetSec: number;
   themeId: MoodThemeId;
+  flowerId?: FlowerSpeciesId;
   playedAt: number;
   isFavorite: boolean;
 }
@@ -63,6 +64,7 @@ export function recordYouTubePlay(entry: {
   lrcText: string;
   offsetSec: number;
   themeId: MoodThemeId;
+  flowerId?: FlowerSpeciesId;
 }): SavedSong[] {
   const now = Date.now();
   const id = `yt:${entry.videoId}`;
@@ -77,6 +79,7 @@ export function recordYouTubePlay(entry: {
     lrcText: entry.lrcText,
     offsetSec: entry.offsetSec,
     themeId: entry.themeId,
+    flowerId: entry.flowerId ?? existing?.flowerId,
     playedAt: now,
     isFavorite: existing?.isFavorite ?? false,
   };
@@ -88,7 +91,7 @@ export function recordYouTubePlay(entry: {
 
 export function updateSavedSongSettings(
   videoId: string,
-  patch: Partial<Pick<SavedSong, 'offsetSec' | 'themeId' | 'lrcText' | 'meta'>>
+  patch: Partial<Pick<SavedSong, 'offsetSec' | 'themeId' | 'flowerId' | 'lrcText' | 'meta'>>
 ): void {
   const id = `yt:${videoId}`;
   const items = readRawLibrary();

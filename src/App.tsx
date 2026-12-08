@@ -9,7 +9,7 @@ import { useBassAnalyser } from './hooks/useBassAnalyser';
 import { useIdleVisibility } from './hooks/useIdleVisibility';
 import { type MediaSource, useMediaClock } from './hooks/useMediaClock';
 import type { LyricLine, TrackMeta } from './types/lyrics';
-import { MOOD_THEME_LIST, MOOD_THEMES, type MoodThemeId } from './types/theme';
+import { type FlowerSpeciesId, MOOD_THEMES, type MoodThemeId } from './types/theme';
 import { generateDemoTrack } from './utils/demoAudio';
 import { parseLrc } from './utils/lrcParser';
 import {
@@ -39,6 +39,7 @@ export function App() {
   const [studioOpen, setStudioOpen] = useState(false);
   const [studioTab, setStudioTab] = useState<StudioTab>('youtube');
   const [themeId, setThemeId] = useState<MoodThemeId>('rose-dusk');
+  const [flowerId, setFlowerId] = useState<FlowerSpeciesId>('rose-up');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [library, setLibrary] = useState<{ favorites: SavedSong[]; recents24h: SavedSong[] }>(() =>
     getLibrary()
@@ -73,17 +74,27 @@ export function App() {
   const activeVideoId = mediaSource?.type === 'youtube' ? mediaSource.videoId : null;
   const activeIsFavorite = isSongFavorite(activeVideoId);
 
-  const cycleTheme = useCallback(() => {
-    setThemeId((prev) => {
-      const idx = MOOD_THEME_LIST.findIndex((t) => t.id === prev);
-      const nextId = MOOD_THEME_LIST[(idx + 1) % MOOD_THEME_LIST.length].id;
+  const handleSelectTheme = useCallback(
+    (nextId: MoodThemeId) => {
+      setThemeId(nextId);
       if (activeVideoId) {
         updateSavedSongSettings(activeVideoId, { themeId: nextId });
         refreshLibrary();
       }
-      return nextId;
-    });
-  }, [activeVideoId, refreshLibrary]);
+    },
+    [activeVideoId, refreshLibrary]
+  );
+
+  const handleSelectFlower = useCallback(
+    (nextFlower: FlowerSpeciesId) => {
+      setFlowerId(nextFlower);
+      if (activeVideoId) {
+        updateSavedSongSettings(activeVideoId, { flowerId: nextFlower });
+        refreshLibrary();
+      }
+    },
+    [activeVideoId, refreshLibrary]
+  );
 
   const registerObjectUrl = (url: string) => {
     objectUrlsRef.current.push(url);
@@ -178,6 +189,7 @@ export function App() {
       lrcText: newLrcText,
       offsetSec: 0,
       themeId,
+      flowerId,
     });
     refreshLibrary();
   };
@@ -188,6 +200,7 @@ export function App() {
     setLrcText(song.lrcText);
     setOffsetSec(song.offsetSec);
     setThemeId(song.themeId);
+    if (song.flowerId) setFlowerId(song.flowerId);
     setLines(parseLrc(song.lrcText).lines);
     recordYouTubePlay({
       videoId: song.videoId,
@@ -195,6 +208,7 @@ export function App() {
       lrcText: song.lrcText,
       offsetSec: song.offsetSec,
       themeId: song.themeId,
+      flowerId: song.flowerId ?? flowerId,
     });
     refreshLibrary();
   };
@@ -288,6 +302,7 @@ export function App() {
         duration={duration}
         isPlaying={isPlaying}
         theme={MOOD_THEMES[themeId]}
+        flowerId={flowerId}
         reducedMotion={reducedMotion}
         sampleBass={sampleBass}
       />
@@ -367,12 +382,14 @@ export function App() {
           reducedMotion={reducedMotion}
           hasMedia={Boolean(mediaSource)}
           themeId={themeId}
+          flowerId={flowerId}
           offsetSec={offsetSec}
           onTogglePlay={togglePlay}
           onSeek={seek}
           onToggleFullscreen={toggleFullscreen}
           onToggleReducedMotion={() => setReducedMotion((v) => !v)}
-          onCycleTheme={cycleTheme}
+          onSelectTheme={handleSelectTheme}
+          onSelectFlower={handleSelectFlower}
           onNudgeOffset={(delta) =>
             handleChangeOffset(Number((offsetSec + delta).toFixed(2)))
           }

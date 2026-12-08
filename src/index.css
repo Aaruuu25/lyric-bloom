@@ -876,6 +876,127 @@ body,
   color: #f07b96;
 }
 
+/* Garden Popover (12 Flower Varieties + 3 Mood Themes) */
+.player-controls-wrap {
+  position: relative;
+}
+
+.garden-popover {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 12px);
+  transform: translateX(-50%);
+  width: min(440px, calc(100vw - 24px));
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(14, 16, 28, 0.88);
+  border: 1px solid rgba(247, 240, 230, 0.14);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.58);
+  z-index: 30;
+}
+
+.garden-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--warm-muted);
+  margin-bottom: 8px;
+}
+
+.garden-mood-header {
+  margin-top: 12px;
+}
+
+.garden-close-btn {
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--warm-white);
+  font-size: 0.72rem;
+  padding: 3px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.garden-flower-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.garden-flower-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--warm-white);
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.garden-flower-pill:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.garden-flower-pill.is-active {
+  background: rgba(234, 184, 194, 0.16);
+  border-color: rgba(234, 184, 194, 0.52);
+}
+
+.garden-flower-name {
+  font-size: 0.76rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: 100%;
+}
+
+.garden-flower-tag {
+  font-size: 0.65rem;
+  color: var(--warm-muted);
+}
+
+.garden-mood-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.garden-mood-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 8px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--warm-white);
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.garden-mood-pill.is-active {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(247, 240, 230, 0.36);
+}
+
+@media (max-width: 480px) {
+  .garden-flower-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Bottom Controls */
 .stage-controls {
   position: absolute;

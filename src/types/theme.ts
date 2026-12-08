@@ -1,5 +1,40 @@
 export type MoodThemeId = 'rose-dusk' | 'moonlit-blue' | 'golden-spring';
 
+export type FlowerSpeciesId =
+  | 'rose-up'
+  | 'tulip'
+  | 'lotus'
+  | 'sunflower'
+  | 'sakura'
+  | 'lily'
+  | 'daisy'
+  | 'peony'
+  | 'bellflower'
+  | 'orchid'
+  | 'dahlia'
+  | 'hibiscus';
+
+export interface FlowerSpeciesInfo {
+  id: FlowerSpeciesId;
+  label: string;
+  tag: string;
+}
+
+export const FLOWER_SPECIES: FlowerSpeciesInfo[] = [
+  { id: 'rose-up', label: 'Uptop Rose', tag: 'Cupped' },
+  { id: 'tulip', label: 'Dutch Tulip', tag: 'Upright' },
+  { id: 'lotus', label: 'Night Lotus', tag: 'Layered' },
+  { id: 'sakura', label: 'Sakura', tag: 'Notched' },
+  { id: 'sunflower', label: 'Sunflower', tag: 'Radiant' },
+  { id: 'lily', label: 'Stargazer Lily', tag: 'Star' },
+  { id: 'peony', label: 'Peony', tag: 'Lush' },
+  { id: 'dahlia', label: 'Dahlia', tag: 'Quilled' },
+  { id: 'orchid', label: 'Orchid', tag: 'Exotic' },
+  { id: 'daisy', label: 'Moon Daisy', tag: 'Slender' },
+  { id: 'bellflower', label: 'Bellflower', tag: 'Graceful' },
+  { id: 'hibiscus', label: 'Hibiscus', tag: 'Tropical' },
+];
+
 export interface MoodTheme {
   id: MoodThemeId;
   label: string;

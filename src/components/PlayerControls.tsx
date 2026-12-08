@@ -1,5 +1,22 @@
-import { Heart, Maximize2, Minimize2, Pause, Play, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
-import { MOOD_THEMES, type MoodThemeId } from '../types/theme';
+import { useState } from 'react';
+import {
+  Flower2,
+  Heart,
+  Maximize2,
+  Minimize2,
+  Pause,
+  Play,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+} from 'lucide-react';
+import {
+  FLOWER_SPECIES,
+  type FlowerSpeciesId,
+  MOOD_THEME_LIST,
+  MOOD_THEMES,
+  type MoodThemeId,
+} from '../types/theme';
 
 interface PlayerControlsProps {
   visible: boolean;
@@ -10,12 +27,14 @@ interface PlayerControlsProps {
   reducedMotion: boolean;
   hasMedia: boolean;
   themeId: MoodThemeId;
+  flowerId: FlowerSpeciesId;
   offsetSec: number;
   onTogglePlay: () => void;
   onSeek: (time: number) => void;
   onToggleFullscreen: () => void;
   onToggleReducedMotion: () => void;
-  onCycleTheme: () => void;
+  onSelectTheme: (id: MoodThemeId) => void;
+  onSelectFlower: (id: FlowerSpeciesId) => void;
   onNudgeOffset: (delta: number) => void;
   onOpenLibrary: () => void;
   onOpenSearch: () => void;
@@ -38,27 +57,79 @@ export function PlayerControls({
   reducedMotion,
   hasMedia,
   themeId,
+  flowerId,
   offsetSec,
   onTogglePlay,
   onSeek,
   onToggleFullscreen,
   onToggleReducedMotion,
-  onCycleTheme,
+  onSelectTheme,
+  onSelectFlower,
   onNudgeOffset,
   onOpenLibrary,
   onOpenSearch,
   onOpenStudio,
 }: PlayerControlsProps) {
+  const [gardenOpen, setGardenOpen] = useState(false);
+
   const maxDur = duration > 0 ? duration : 1;
   const pct = Math.min(100, Math.max(0, (currentTime / maxDur) * 100));
   const theme = MOOD_THEMES[themeId];
 
   return (
     <div
-      className={`player-controls-wrap ${visible ? 'is-visible' : 'is-hidden'}`}
+      className={`player-controls-wrap ${visible || gardenOpen ? 'is-visible' : 'is-hidden'}`}
       role="region"
       aria-label="Playback controls"
     >
+      {gardenOpen && (
+        <div className="garden-popover" role="dialog" aria-label="Flower and mood selector">
+          <div className="garden-popover-header">
+            <span>Flower Variety (12)</span>
+            <button
+              type="button"
+              className="garden-close-btn"
+              onClick={() => setGardenOpen(false)}
+            >
+              Done
+            </button>
+          </div>
+          <div className="garden-flower-grid">
+            {FLOWER_SPECIES.map((sp) => (
+              <button
+                key={sp.id}
+                type="button"
+                className={`garden-flower-pill ${flowerId === sp.id ? 'is-active' : ''}`}
+                onClick={() => onSelectFlower(sp.id)}
+              >
+                <span className="garden-flower-name">{sp.label}</span>
+                <span className="garden-flower-tag">{sp.tag}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="garden-popover-header garden-mood-header">
+            <span>Mood Theme</span>
+          </div>
+          <div className="garden-mood-row">
+            {MOOD_THEME_LIST.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                className={`garden-mood-pill ${themeId === m.id ? 'is-active' : ''}`}
+                onClick={() => onSelectTheme(m.id)}
+              >
+                <span
+                  className="ctrl-theme-dot"
+                  style={{ backgroundColor: m.swatch, boxShadow: `0 0 8px ${m.swatch}` }}
+                />
+                <span>{m.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="player-controls-bar">
         <button
           type="button"
@@ -128,15 +199,12 @@ export function PlayerControls({
 
         <button
           type="button"
-          className="ctrl-btn"
-          onClick={onCycleTheme}
-          aria-label={`Mood theme: ${theme.label}. Click to switch`}
-          title={`Mood: ${theme.label}`}
+          className={`ctrl-btn ${gardenOpen ? 'is-active' : ''}`}
+          onClick={() => setGardenOpen((v) => !v)}
+          aria-label="Choose flower variety and mood theme"
+          title={`Flower & Mood (${theme.label})`}
         >
-          <span
-            className="ctrl-theme-dot"
-            style={{ backgroundColor: theme.swatch, boxShadow: `0 0 10px ${theme.swatch}` }}
-          />
+          <Flower2 size={16} style={{ color: theme.swatch }} />
         </button>
 
         <button
