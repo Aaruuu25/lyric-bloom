@@ -1,0 +1,60 @@
+import { Disc3, Pencil } from 'lucide-react';
+import type { TrackMeta } from '../types/lyrics';
+
+interface NowPlayingCardProps {
+  meta: TrackMeta;
+  currentTime: number;
+  duration: number;
+  controlsVisible: boolean;
+  onEditClick: () => void;
+}
+
+export function NowPlayingCard({
+  meta,
+  currentTime,
+  duration,
+  controlsVisible,
+  onEditClick,
+}: NowPlayingCardProps) {
+  const progress = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
+
+  return (
+    <div className="now-playing-card" role="region" aria-label="Now playing">
+      <div className="now-playing-cover">
+        {meta.coverUrl ? (
+          <img src={meta.coverUrl} alt={`${meta.title} cover`} />
+        ) : (
+          <div className="now-playing-cover-fallback">
+            <Disc3 size={20} strokeWidth={1.5} />
+          </div>
+        )}
+      </div>
+
+      <div className="now-playing-info">
+        <div className="now-playing-title" title={meta.title}>
+          {meta.title || 'Untitled Track'}
+        </div>
+        <div className="now-playing-artist" title={meta.artist}>
+          {meta.artist || 'Unknown Artist'}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        className={`now-playing-edit ${controlsVisible ? 'is-visible' : 'is-subtle'}`}
+        onClick={onEditClick}
+        title="Edit track & lyrics"
+        aria-label="Edit track and lyrics"
+      >
+        <Pencil size={13} />
+      </button>
+
+      <div className="now-playing-progress-track" aria-hidden="true">
+        <div
+          className="now-playing-progress-fill"
+          style={{ transform: `scaleX(${progress})` }}
+        />
+      </div>
+    </div>
+  );
+}
