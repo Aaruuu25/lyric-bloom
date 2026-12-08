@@ -502,16 +502,17 @@ body,
   opacity: 1;
 }
 
-/* YouTube hidden player host (must stay non-zero & rendered for IFrame API) */
+/* YouTube player host (kept inside viewport at tiny opacity so browsers never throttle media) */
 .yt-hidden-host {
   position: fixed;
-  left: -9999px;
-  top: -9999px;
-  width: 240px;
-  height: 135px;
-  opacity: 0.001;
+  right: 8px;
+  bottom: 8px;
+  width: 200px;
+  height: 112px;
+  opacity: 0.01;
   pointer-events: none;
   overflow: hidden;
+  z-index: 0;
 }
 
 .bg-cover-wash {

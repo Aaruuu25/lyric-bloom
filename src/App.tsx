@@ -10,7 +10,7 @@ import { useBassAnalyser } from './hooks/useBassAnalyser';
 import { type TrackSnapshotPayload, useConnectedRoom } from './hooks/useConnectedRoom';
 import { useIdleVisibility } from './hooks/useIdleVisibility';
 import { type MediaSource, useMediaClock } from './hooks/useMediaClock';
-import type { LyricLine, TrackMeta } from './types/lyrics';
+import type { LyricLine, TrackMeta, YouTubeSearchResult } from './types/lyrics';
 import {
   FLOWER_SPECIES,
   type FlowerSpeciesId,
@@ -33,6 +33,7 @@ import {
 export function App() {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const objectUrlsRef = useRef<string[]>([]);
+  const ytFallbackQueueRef = useRef<YouTubeSearchResult[]>([]);
 
   const [mediaSource, setMediaSource] = useState<MediaSource>(null);
   const [lrcText, setLrcText] = useState('');
@@ -82,6 +83,21 @@ export function App() {
 
   const activeVideoId = mediaSource?.type === 'youtube' ? mediaSource.videoId : null;
   const activeIsFavorite = isSongFavorite(activeVideoId);
+
+  // Auto-fallback to next playable YouTube search result if an owner restricts embedding
+  useEffect(() => {
+    if (!ytError || ytFallbackQueueRef.current.length === 0) return;
+    const next = ytFallbackQueueRef.current.shift();
+    if (!next) return;
+    setToastMsg('Stream restricted — switching to alternate version…');
+    const t = window.setTimeout(() => setToastMsg(null), 2600);
+    setMediaSource({ type: 'youtube', videoId: next.videoId });
+    setMeta((prev) => ({
+      ...prev,
+      coverUrl: next.thumbnailUrl || prev.coverUrl,
+    }));
+    return () => window.clearTimeout(t);
+  }, [ytError]);
 
   const room = useConnectedRoom({
     currentTime,
@@ -337,8 +353,10 @@ export function App() {
     videoId: string,
     newMeta: TrackMeta,
     newLrcText: string,
-    parsedLines: LyricLine[]
+    parsedLines: LyricLine[],
+    fallbackQueue: YouTubeSearchResult[] = []
   ) => {
+    ytFallbackQueueRef.current = fallbackQueue;
     setMediaSource({ type: 'youtube', videoId });
     setMeta(newMeta);
     setLrcText(newLrcText);

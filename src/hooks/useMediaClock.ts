@@ -11,6 +11,8 @@ interface YTPlayerInstance {
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
   loadVideoById: (videoId: string) => void;
   cueVideoById: (videoId: string) => void;
+  unMute?: () => void;
+  setVolume?: (vol: number) => void;
   getCurrentTime: () => number;
   getDuration: () => number;
   getPlayerState: () => number;
@@ -93,6 +95,7 @@ export function useMediaClock(source: MediaSource): MediaClockState {
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
   const ytReadyRef = useRef(false);
   const pendingYtVideoRef = useRef<string | null>(null);
+  const wantPlayRef = useRef(false);
 
   const rafRef = useRef<number | null>(null);
   const lastYtRawRef = useRef(0);
@@ -128,22 +131,25 @@ export function useMediaClock(source: MediaSource): MediaClockState {
       } else {
         audio.pause();
         audio.removeAttribute('src');
+        audio.load();
       }
     }
 
     if (ytVideoId) {
       setIsBuffering(true);
+      pendingYtVideoRef.current = ytVideoId;
+      wantPlayRef.current = true;
       if (ytReadyRef.current && ytPlayerRef.current) {
         ytPlayerRef.current.loadVideoById(ytVideoId);
+        ytPlayerRef.current.unMute?.();
+        ytPlayerRef.current.setVolume?.(100);
         ytPlayerRef.current.playVideo();
-      } else {
-        pendingYtVideoRef.current = ytVideoId;
       }
 
       // Safety fallback if mobile browser blocks autoplay and leaves player cued/unstarted
       const timer = window.setTimeout(() => {
         setIsBuffering(false);
-      }, 2500);
+      }, 2800);
       return () => window.clearTimeout(timer);
     }
   }, [sourceType, audioSrc, ytVideoId]);
@@ -178,8 +184,14 @@ export function useMediaClock(source: MediaSource): MediaClockState {
         events: {
           onReady: () => {
             ytReadyRef.current = true;
-            if (pendingYtVideoRef.current && pendingYtVideoRef.current !== ytVideoId) {
-              ytPlayerRef.current?.loadVideoById(pendingYtVideoRef.current);
+            const targetId = pendingYtVideoRef.current;
+            if (targetId && targetId !== ytVideoId) {
+              ytPlayerRef.current?.loadVideoById(targetId);
+            }
+            ytPlayerRef.current?.unMute?.();
+            ytPlayerRef.current?.setVolume?.(100);
+            if (wantPlayRef.current) {
+              ytPlayerRef.current?.playVideo();
             }
             const d = ytPlayerRef.current?.getDuration() ?? 0;
             if (d > 0) setDuration(d);
@@ -345,6 +357,9 @@ export function useMediaClock(source: MediaSource): MediaClockState {
 
   const play = useCallback(async () => {
     if (sourceType === 'youtube') {
+      wantPlayRef.current = true;
+      ytPlayerRef.current?.unMute?.();
+      ytPlayerRef.current?.setVolume?.(100);
       ytPlayerRef.current?.playVideo();
       return;
     }
@@ -359,6 +374,7 @@ export function useMediaClock(source: MediaSource): MediaClockState {
 
   const pause = useCallback(() => {
     if (sourceType === 'youtube') {
+      wantPlayRef.current = false;
       ytPlayerRef.current?.pauseVideo();
       return;
     }

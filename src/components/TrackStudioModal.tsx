@@ -51,7 +51,8 @@ interface TrackStudioModalProps {
     videoId: string,
     meta: TrackMeta,
     lrcText: string,
-    lines: LyricLine[]
+    lines: LyricLine[],
+    fallbackQueue?: YouTubeSearchResult[]
   ) => void;
   onUpdateYouTubeLyrics: (
     videoId: string,
@@ -238,7 +239,8 @@ export function TrackStudioModal({
     setDraftCover(chosenMeta.coverUrl);
     setDraftLrc('');
     onChangeOffset(0);
-    onSelectYouTube(item.videoId, chosenMeta, '', []);
+    const fallbacks = ytResults.filter((r) => r.videoId !== item.videoId).slice(0, 4);
+    onSelectYouTube(item.videoId, chosenMeta, '', [], fallbacks);
 
     let chosenLrc = '';
     try {
