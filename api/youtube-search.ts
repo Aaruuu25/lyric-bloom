@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { requireApiAuth } from './_auth';
 
 interface YouTubeItem {
   videoId: string;
@@ -149,6 +150,9 @@ export async function searchYouTube(query: string): Promise<YouTubeItem[]> {
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
+  const auth = await requireApiAuth(req, res);
+  if (!auth) return;
+
   const url = new URL(req.url ?? '/', 'http://localhost');
   const q = url.searchParams.get('q') ?? '';
 

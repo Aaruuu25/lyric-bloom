@@ -14,6 +14,7 @@ import {
   Play,
   Radio,
   Search,
+  ShieldCheck,
   Shuffle,
   SlidersHorizontal,
   Sparkles,
@@ -61,6 +62,7 @@ interface PlayerControlsProps {
   onSelectFont: (id: LyricFontId) => void;
   onNudgeOffset: (delta: number) => void;
   onOpenConnected: () => void;
+  onOpenAdmin: () => void;
   onOpenLyrics: () => void;
   onOpenLibrary: () => void;
   onOpenSearch: () => void;
@@ -105,6 +107,7 @@ export function PlayerControls({
   onSelectFont,
   onNudgeOffset,
   onOpenConnected,
+  onOpenAdmin,
   onOpenLyrics,
   onOpenLibrary,
   onOpenSearch,
@@ -354,6 +357,21 @@ export function PlayerControls({
               <div>
                 <span className="tools-tile-title">Motion</span>
                 <span className="tools-tile-sub">{reducedMotion ? 'Reduced' : 'Full cinema'}</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="tools-tile"
+              onClick={() => {
+                setOpenPanel('none');
+                onOpenAdmin();
+              }}
+            >
+              <ShieldCheck size={16} />
+              <div>
+                <span className="tools-tile-title">Admin</span>
+                <span className="tools-tile-sub">Protected route</span>
               </div>
             </button>
           </div>

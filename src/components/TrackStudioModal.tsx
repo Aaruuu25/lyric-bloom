@@ -23,6 +23,7 @@ import {
   extractYouTubeVideoId,
   searchSyncedLyrics,
 } from '../utils/lyricsSearch';
+import { useAuthBridge } from '../utils/authBridge';
 import {
   DEFAULT_COLLECTIONS,
   exportLibraryJson,
@@ -106,6 +107,7 @@ export function TrackStudioModal({
   onPause,
 }: TrackStudioModalProps) {
   const [tab, setTab] = useState<StudioTab>(initialTab);
+  const { getToken } = useAuthBridge();
   const [draftTitle, setDraftTitle] = useState(meta.title);
   const [draftArtist, setDraftArtist] = useState(meta.artist);
   const [draftCover, setDraftCover] = useState<string | null>(meta.coverUrl);
@@ -216,7 +218,10 @@ export function TrackStudioModal({
     setYtSearching(true);
     setYtSearchError(null);
     try {
-      const resp = await fetch(`/api/youtube-search?q=${encodeURIComponent(q)}`);
+      const token = await getToken();
+      const resp = await fetch(`/api/youtube-search?q=${encodeURIComponent(q)}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       const data = (await resp.json()) as { items?: YouTubeSearchResult[]; error?: string };
       if (!resp.ok) {
         throw new Error(data.error || 'Search failed');

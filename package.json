@@ -17,6 +17,8 @@
     "vite": "^6.3.5"
   },
   "dependencies": {
+    "@clerk/backend": "^3.36.2",
+    "@clerk/clerk-react": "^5.61.12",
     "@supabase/supabase-js": "^2.120.0",
     "lucide-react": "^1.89.0",
     "qrcode": "^1.5.4",

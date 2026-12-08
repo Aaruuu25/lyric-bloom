@@ -1107,6 +1107,135 @@ body,
   }
 }
 
+/* Protected /admin shell */
+.admin-shell {
+  position: relative;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  overflow-y: auto;
+}
+
+.admin-card {
+  position: relative;
+  z-index: 5;
+  width: 100%;
+  max-width: 540px;
+  padding: 24px;
+  border-radius: 18px;
+  background: rgba(14, 16, 28, 0.88);
+  border: 1px solid rgba(247, 240, 230, 0.14);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.admin-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.admin-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-shield {
+  color: #6ee7b7;
+  flex-shrink: 0;
+}
+
+.admin-title-row h1 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.65rem;
+  font-weight: 500;
+}
+
+.admin-title-row p {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--warm-muted);
+}
+
+.admin-setup-box {
+  padding: 16px;
+  border-radius: 12px;
+  background: rgba(5, 6, 12, 0.55);
+  border: 1px solid rgba(249, 223, 159, 0.24);
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--warm-muted);
+}
+
+.admin-setup-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #f9df9f;
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+
+.admin-setup-box code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--warm-white);
+}
+
+.admin-setup-box ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.admin-signin-wrap {
+  display: flex;
+  justify-content: center;
+}
+
+.admin-status-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-ok-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(110, 231, 183, 0.14);
+  border: 1px solid rgba(110, 231, 183, 0.35);
+  color: #6ee7b7;
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+.admin-kv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.8rem;
+  color: var(--warm-muted);
+}
+
+.admin-kv code {
+  color: var(--warm-white);
+  font-size: 0.78rem;
+}
+
 /* Tools Popover */
 .tools-popover {
   width: min(390px, calc(100vw - 24px));

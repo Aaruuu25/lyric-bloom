@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SkipForward, X } from 'lucide-react';
+import { AdminPage } from './components/AdminPage';
 import { ConnectedModal } from './components/ConnectedModal';
 import { FlowerCanvas } from './components/FlowerCanvas';
 import { LyricsDrawer } from './components/LyricsDrawer';
@@ -48,6 +49,9 @@ export function App() {
     artist: 'Tap the flower to choose a song',
     coverUrl: null,
   });
+  const [isAdminRoute, setIsAdminRoute] = useState(() =>
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')
+  );
   const [studioOpen, setStudioOpen] = useState(false);
   const [connectedOpen, setConnectedOpen] = useState(false);
   const [lyricsOpen, setLyricsOpen] = useState(false);
@@ -678,6 +682,28 @@ export function App() {
     setStudioOpen(true);
   };
 
+  const openAdminRoute = useCallback(() => {
+    window.history.pushState(null, '', '/admin');
+    setIsAdminRoute(true);
+  }, []);
+
+  const closeAdminRoute = useCallback(() => {
+    window.history.pushState(null, '', '/');
+    setIsAdminRoute(false);
+  }, []);
+
+  useEffect(() => {
+    const onPop = () => {
+      setIsAdminRoute(window.location.pathname.startsWith('/admin'));
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  if (isAdminRoute) {
+    return <AdminPage onBack={closeAdminRoute} />;
+  }
+
   return (
     <div
       ref={stageRef}
@@ -820,6 +846,7 @@ export function App() {
             handleChangeOffset(Number((offsetSec + delta).toFixed(2)))
           }
           onOpenConnected={() => setConnectedOpen(true)}
+          onOpenAdmin={openAdminRoute}
           onOpenLyrics={() => setLyricsOpen(true)}
           onOpenLibrary={() => openStudio('library')}
           onOpenSearch={() => openStudio('youtube')}
