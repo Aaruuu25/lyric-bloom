@@ -129,6 +129,23 @@ body,
   top: max(18px, env(safe-area-inset-top));
   left: max(18px, env(safe-area-inset-left));
   z-index: 20;
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+.stage-top-left.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  pointer-events: auto;
+}
+
+.stage-top-left.is-hidden {
+  opacity: 0;
+  transform: translate3d(-14px, -10px, 0);
+  pointer-events: none;
+}
+
+.reduced-motion .stage-top-left.is-hidden {
+  transform: none;
 }
 
 .now-playing-card {

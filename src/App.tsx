@@ -868,7 +868,7 @@ export function App() {
       <div className="bg-vignette" aria-hidden="true" />
 
       {/* Top-left Now Playing Card */}
-      <header className="stage-top-left">
+      <header className={`stage-top-left ${controlsVisible ? 'is-visible' : 'is-hidden'}`}>
         <NowPlayingCard
           meta={meta}
           currentTime={currentTime}
