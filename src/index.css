@@ -952,9 +952,6 @@ body,
 }
 
 /* Garden Popover (12 Flower Varieties + 3 Mood Themes) */
-.player-controls-wrap {
-  position: relative;
-}
 
 .garden-popover {
   position: absolute;
@@ -1518,8 +1515,9 @@ body,
 }
 
 .player-controls-wrap {
+  position: relative;
   width: 100%;
-  max-width: 600px;
+  max-width: min(940px, calc(100vw - 24px));
   transition: opacity 0.45s ease, transform 0.45s ease;
 }
 
@@ -1537,10 +1535,12 @@ body,
 
 .player-controls-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  border-radius: 999px;
+  justify-content: center;
+  gap: 6px 8px;
+  padding: 8px 14px;
+  border-radius: 26px;
   background: var(--surface-glass);
   border: 1px solid var(--surface-border);
   backdrop-filter: blur(18px);
@@ -1551,8 +1551,8 @@ body,
 .ctrl-btn {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   border: none;
   background: transparent;
@@ -1596,10 +1596,10 @@ body,
 }
 
 .ctrl-seek-wrap {
-  flex: 1;
+  flex: 1 1 110px;
   display: flex;
   align-items: center;
-  min-width: 60px;
+  min-width: 80px;
 }
 
 .ctrl-seek {
