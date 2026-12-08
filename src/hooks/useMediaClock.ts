@@ -355,11 +355,20 @@ export function useMediaClock(
     };
 
     rafRef.current = requestAnimationFrame(tick);
+
+    // Keep clock updating when tab is backgrounded (e.g. while floating PiP lyrics are active)
+    const bgInterval = window.setInterval(() => {
+      if (document.hidden) {
+        tick(performance.now());
+      }
+    }, 100);
+
     return () => {
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
       }
+      window.clearInterval(bgInterval);
     };
   }, [isPlaying, isBuffering, sourceType]);
 

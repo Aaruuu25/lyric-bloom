@@ -35,6 +35,7 @@ import { type ClipRecorderHandle, startClipRecording } from './utils/clipRecorde
 import { parseLrc } from './utils/lrcParser';
 import { autoTimePlainLyrics, searchSyncedLyrics } from './utils/lyricsSearch';
 import { buildCustomMoodTheme, extractColorFromImage } from './utils/paletteExtractor';
+import { openFloatingLyricPip, type PipController } from './utils/pipLyrics';
 import { sanitizeHexColor, sanitizeImageUrl } from './utils/sanitize';
 import {
   getLibrary,
@@ -52,6 +53,7 @@ export function App() {
   const ytFallbackQueueRef = useRef<YouTubeSearchResult[]>([]);
   const recorderRef = useRef<ClipRecorderHandle | null>(null);
   const burstRef = useRef<((x: number, y: number) => void) | null>(null);
+  const pipRef = useRef<PipController | null>(null);
 
   const [mediaSource, setMediaSource] = useState<MediaSource>(null);
   const [lrcText, setLrcText] = useState('');
@@ -88,6 +90,7 @@ export function App() {
   const [sleepMinutesLeft, setSleepMinutesLeft] = useState<number | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSec, setRecordingSec] = useState(0);
+  const [isPipOpen, setIsPipOpen] = useState(false);
   const [autoPlayMode, setAutoPlayMode] = useState<'off' | 'queue' | 'shuffle'>('queue');
   const [upNextDismissed, setUpNextDismissed] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -497,7 +500,56 @@ export function App() {
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
-  // Lock-screen & notification MediaSession metadata + controls on mobile
+  const livePipStateRef = useRef({
+    lines,
+    currentTime,
+    offsetSec,
+    isPlaying,
+    meta,
+    fontFamily: LYRIC_FONT_MAP[fontId].cssFamily,
+  });
+  livePipStateRef.current = {
+    lines,
+    currentTime,
+    offsetSec,
+    isPlaying,
+    meta,
+    fontFamily: LYRIC_FONT_MAP[fontId].cssFamily,
+  };
+
+  const handleTogglePip = useCallback(async () => {
+    if (pipRef.current) {
+      pipRef.current.close();
+      pipRef.current = null;
+      setIsPipOpen(false);
+      return;
+    }
+
+    const ctrl = await openFloatingLyricPip({
+      getState: () => livePipStateRef.current,
+      onTogglePlay: () => {
+        if (livePipStateRef.current.isPlaying) {
+          pause();
+        } else {
+          play();
+        }
+      },
+      onClose: () => {
+        pipRef.current = null;
+        setIsPipOpen(false);
+      },
+    });
+
+    if (ctrl) {
+      pipRef.current = ctrl;
+      setIsPipOpen(true);
+    } else {
+      setToastMsg('Floating PiP window is not supported in this browser');
+      window.setTimeout(() => setToastMsg(null), 2800);
+    }
+  }, [pause, play]);
+
+  // Lock-screen & notification MediaSession metadata + Auto-PiP on tab switch
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;
     navigator.mediaSession.metadata = new MediaMetadata({
@@ -516,7 +568,16 @@ export function App() {
         seek(details.seekTime);
       }
     });
-  }, [meta.title, meta.artist, meta.coverUrl, play, pause, seek]);
+    try {
+      navigator.mediaSession.setActionHandler('enterpictureinpicture' as MediaSessionAction, () => {
+        if (!pipRef.current) {
+          handleTogglePip();
+        }
+      });
+    } catch {
+      // Browser does not support Auto-PiP MediaSession action
+    }
+  }, [meta.title, meta.artist, meta.coverUrl, play, pause, seek, handleTogglePip]);
 
   const toggleFullscreen = useCallback(async () => {
     if (!document.fullscreenElement) {
@@ -914,12 +975,14 @@ export function App() {
           sleepMinutesLeft={sleepMinutesLeft}
           isRecording={isRecording}
           recordingSec={recordingSec}
+          isPipOpen={isPipOpen}
           onTogglePlay={handleUserTogglePlay}
           onSeek={handleUserSeek}
           onToggleFullscreen={toggleFullscreen}
           onToggleReducedMotion={() => setReducedMotion((v) => !v)}
           onTogglePureGarden={() => setPureGarden((v) => !v)}
           onToggleRecord={handleToggleRecord}
+          onTogglePip={handleTogglePip}
           onSetSleepTimer={handleSetSleepTimer}
           onCycleAutoPlay={cycleAutoPlay}
           onSelectTheme={handleSelectTheme}

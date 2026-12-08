@@ -11,6 +11,7 @@ import {
   Minimize2,
   Moon,
   Pause,
+  PictureInPicture2,
   Play,
   Radio,
   Search,
@@ -53,12 +54,14 @@ interface PlayerControlsProps {
   sleepMinutesLeft: number | null;
   isRecording: boolean;
   recordingSec: number;
+  isPipOpen: boolean;
   onTogglePlay: () => void;
   onSeek: (time: number) => void;
   onToggleFullscreen: () => void;
   onToggleReducedMotion: () => void;
   onTogglePureGarden: () => void;
   onToggleRecord: () => void;
+  onTogglePip: () => void;
   onSetSleepTimer: (minutes: number | null) => void;
   onCycleAutoPlay: () => void;
   onSelectTheme: (id: MoodThemeId) => void;
@@ -103,12 +106,14 @@ export function PlayerControls({
   sleepMinutesLeft,
   isRecording,
   recordingSec,
+  isPipOpen,
   onTogglePlay,
   onSeek,
   onToggleFullscreen,
   onToggleReducedMotion,
   onTogglePureGarden,
   onToggleRecord,
+  onTogglePip,
   onSetSleepTimer,
   onCycleAutoPlay,
   onSelectTheme,
@@ -390,6 +395,23 @@ export function PlayerControls({
                 <span className="tools-tile-sub">
                   {isRecording ? `${Math.floor(recordingSec)}s / 20s` : '20s HD export'}
                 </span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className={`tools-tile ${isPipOpen ? 'is-active' : ''}`}
+              onClick={() => {
+                setOpenPanel('none');
+                onTogglePip();
+              }}
+            >
+              <PictureInPicture2 size={16} />
+              <div>
+                <span className="tools-tile-title">
+                  {isPipOpen ? 'Close Float' : 'Float Window'}
+                </span>
+                <span className="tools-tile-sub">Pin lyrics on top</span>
               </div>
             </button>
 
