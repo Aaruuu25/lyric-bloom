@@ -5,6 +5,7 @@ import {
   FileText,
   Flower2,
   Heart,
+  LayoutGrid,
   ListMusic,
   Maximize2,
   Minimize2,
@@ -103,26 +104,30 @@ export function PlayerControls({
   onOpenSearch,
   onOpenStudio,
 }: PlayerControlsProps) {
-  const [gardenOpen, setGardenOpen] = useState(false);
+  const [openPanel, setOpenPanel] = useState<'none' | 'garden' | 'tools'>('none');
 
   const maxDur = duration > 0 ? duration : 1;
   const pct = Math.min(100, Math.max(0, (currentTime / maxDur) * 100));
   const theme = MOOD_THEMES[themeId];
 
+  const togglePanel = (panel: 'garden' | 'tools') => {
+    setOpenPanel((prev) => (prev === panel ? 'none' : panel));
+  };
+
   return (
     <div
-      className={`player-controls-wrap ${visible || gardenOpen ? 'is-visible' : 'is-hidden'}`}
+      className={`player-controls-wrap ${visible || openPanel !== 'none' ? 'is-visible' : 'is-hidden'}`}
       role="region"
       aria-label="Playback controls"
     >
-      {gardenOpen && (
+      {openPanel === 'garden' && (
         <div className="garden-popover" role="dialog" aria-label="Flower and mood selector">
           <div className="garden-popover-header">
             <span>Flower Variety (12)</span>
             <button
               type="button"
               className="garden-close-btn"
-              onClick={() => setGardenOpen(false)}
+              onClick={() => setOpenPanel('none')}
             >
               Done
             </button>
@@ -170,7 +175,14 @@ export function PlayerControls({
           <div className="garden-sleep-row">
             {[null, 15, 30, 60].map((mins) => {
               const active =
-                mins === null ? sleepMinutesLeft === null : sleepMinutesLeft !== null && Math.abs(sleepMinutesLeft - mins) <= 15 && (mins === 15 ? sleepMinutesLeft <= 15 : mins === 30 ? sleepMinutesLeft > 15 && sleepMinutesLeft <= 30 : sleepMinutesLeft > 30);
+                mins === null
+                  ? sleepMinutesLeft === null
+                  : sleepMinutesLeft !== null &&
+                    (mins === 15
+                      ? sleepMinutesLeft <= 15
+                      : mins === 30
+                        ? sleepMinutesLeft > 15 && sleepMinutesLeft <= 30
+                        : sleepMinutesLeft > 30);
               return (
                 <button
                   key={String(mins)}
@@ -182,6 +194,172 @@ export function PlayerControls({
                 </button>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {openPanel === 'tools' && (
+        <div className="garden-popover tools-popover" role="dialog" aria-label="Player tools">
+          <div className="garden-popover-header">
+            <span>Player &amp; Experience</span>
+            <button
+              type="button"
+              className="garden-close-btn"
+              onClick={() => setOpenPanel('none')}
+            >
+              Done
+            </button>
+          </div>
+
+          <div className="tools-grid">
+            <button
+              type="button"
+              className="tools-tile"
+              onClick={() => {
+                setOpenPanel('none');
+                onOpenLyrics();
+              }}
+            >
+              <FileText size={16} />
+              <div>
+                <span className="tools-tile-title">Full Lyrics</span>
+                <span className="tools-tile-sub">Tap-to-seek (L)</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="tools-tile"
+              onClick={() => {
+                setOpenPanel('none');
+                onOpenLibrary();
+              }}
+            >
+              <Heart size={16} />
+              <div>
+                <span className="tools-tile-title">Library</span>
+                <span className="tools-tile-sub">Favorites &amp; 24h</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className={`tools-tile ${isRoomConnected ? 'is-connected' : ''}`}
+              onClick={() => {
+                setOpenPanel('none');
+                onOpenConnected();
+              }}
+            >
+              <Radio size={16} />
+              <div>
+                <span className="tools-tile-title">Connect Screens</span>
+                <span className="tools-tile-sub">
+                  {isRoomConnected ? 'Live synced' : 'QR code sync'}
+                </span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="tools-tile"
+              onClick={() => {
+                setOpenPanel('none');
+                onOpenStudio();
+              }}
+            >
+              <SlidersHorizontal size={16} />
+              <div>
+                <span className="tools-tile-title">Audio &amp; .lrc</span>
+                <span className="tools-tile-sub">Upload / Tap-Along</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className={`tools-tile ${autoPlayMode !== 'off' ? 'is-active' : ''}`}
+              onClick={onCycleAutoPlay}
+            >
+              {autoPlayMode === 'shuffle' ? <Shuffle size={16} /> : <ListMusic size={16} />}
+              <div>
+                <span className="tools-tile-title">Auto-Play</span>
+                <span className="tools-tile-sub">
+                  {autoPlayMode === 'queue'
+                    ? 'Queue'
+                    : autoPlayMode === 'shuffle'
+                      ? 'Shuffle'
+                      : 'Off'}
+                </span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className={`tools-tile ${pureGarden ? 'is-active' : ''}`}
+              onClick={onTogglePureGarden}
+            >
+              {pureGarden ? <EyeOff size={16} /> : <Eye size={16} />}
+              <div>
+                <span className="tools-tile-title">Pure Garden</span>
+                <span className="tools-tile-sub">{pureGarden ? 'Lyrics hidden' : 'Show lyrics'}</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className={`tools-tile ${isRecording ? 'is-recording' : ''}`}
+              onClick={onToggleRecord}
+            >
+              {isRecording ? <Square size={15} fill="currentColor" /> : <Video size={16} />}
+              <div>
+                <span className="tools-tile-title">
+                  {isRecording ? 'Stop Clip' : 'Record Clip'}
+                </span>
+                <span className="tools-tile-sub">
+                  {isRecording ? `${Math.floor(recordingSec)}s / 20s` : '20s HD export'}
+                </span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className={`tools-tile ${reducedMotion ? 'is-active' : ''}`}
+              onClick={onToggleReducedMotion}
+            >
+              <Sparkles size={16} />
+              <div>
+                <span className="tools-tile-title">Motion</span>
+                <span className="tools-tile-sub">{reducedMotion ? 'Reduced' : 'Full cinema'}</span>
+              </div>
+            </button>
+          </div>
+
+          <div className="tools-sync-row">
+            <span>Lyric Sync Offset</span>
+            <div className="ctrl-sync-group">
+              <button
+                type="button"
+                className="ctrl-sync-btn"
+                onClick={() => onNudgeOffset(-0.5)}
+                aria-label="Delay lyrics by 0.5 seconds"
+              >
+                -
+              </button>
+              <span className="ctrl-sync-val">
+                {offsetSec === 0
+                  ? '0.0s'
+                  : offsetSec > 0
+                    ? `+${offsetSec.toFixed(1)}s`
+                    : `${offsetSec.toFixed(1)}s`}
+              </span>
+              <button
+                type="button"
+                className="ctrl-sync-btn"
+                onClick={() => onNudgeOffset(0.5)}
+                aria-label="Advance lyrics by 0.5 seconds"
+              >
+                +
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -225,90 +403,6 @@ export function PlayerControls({
 
         <div className="ctrl-divider" aria-hidden="true" />
 
-        <div className="ctrl-sync-group" title="Sync lyrics earlier (-0.5s) or later (+0.5s)">
-          <button
-            type="button"
-            className="ctrl-sync-btn"
-            onClick={() => onNudgeOffset(-0.5)}
-            aria-label="Delay lyrics by 0.5 seconds"
-            title="Lyrics too early? Delay -0.5s"
-          >
-            -
-          </button>
-          <span className="ctrl-sync-val">
-            {offsetSec === 0
-              ? 'Sync'
-              : offsetSec > 0
-                ? `+${offsetSec.toFixed(1)}s`
-                : `${offsetSec.toFixed(1)}s`}
-          </span>
-          <button
-            type="button"
-            className="ctrl-sync-btn"
-            onClick={() => onNudgeOffset(0.5)}
-            aria-label="Advance lyrics by 0.5 seconds"
-            title="Lyrics too late? Advance +0.5s"
-          >
-            +
-          </button>
-        </div>
-
-        <button
-          type="button"
-          className={`ctrl-btn ${gardenOpen ? 'is-active' : ''}`}
-          onClick={() => setGardenOpen((v) => !v)}
-          aria-label="Choose flower variety and mood theme"
-          title={`Flower & Mood (${theme.label})`}
-        >
-          <Flower2 size={16} style={{ color: theme.swatch }} />
-        </button>
-
-        <button
-          type="button"
-          className={`ctrl-btn ${isRoomConnected ? 'is-connected' : ''}`}
-          onClick={onOpenConnected}
-          aria-label="Connect screens"
-          title={isRoomConnected ? 'Connected Screens (Live)' : 'Connect Screens'}
-        >
-          <Radio size={15} />
-        </button>
-
-        <button
-          type="button"
-          className={`ctrl-btn ${autoPlayMode !== 'off' ? 'is-active' : ''}`}
-          onClick={onCycleAutoPlay}
-          aria-label={`Auto-play: ${autoPlayMode}`}
-          title={
-            autoPlayMode === 'queue'
-              ? 'Auto-Play: Queue (On)'
-              : autoPlayMode === 'shuffle'
-                ? 'Auto-Play: Shuffle'
-                : 'Auto-Play: Off'
-          }
-        >
-          {autoPlayMode === 'shuffle' ? <Shuffle size={15} /> : <ListMusic size={15} />}
-        </button>
-
-        <button
-          type="button"
-          className="ctrl-btn"
-          onClick={onOpenLyrics}
-          aria-label="Full lyrics list"
-          title="Full Lyrics (L)"
-        >
-          <FileText size={15} />
-        </button>
-
-        <button
-          type="button"
-          className="ctrl-btn"
-          onClick={onOpenLibrary}
-          aria-label="Favorites and 24-hour recents"
-          title="Favorites & 24h Recents"
-        >
-          <Heart size={15} />
-        </button>
-
         <button
           type="button"
           className="ctrl-btn"
@@ -321,46 +415,24 @@ export function PlayerControls({
 
         <button
           type="button"
-          className={`ctrl-btn ${isRecording ? 'is-recording' : ''}`}
-          onClick={onToggleRecord}
-          aria-label={isRecording ? 'Stop recording clip' : 'Record 20s video clip'}
-          title={
-            isRecording
-              ? `Recording ${Math.floor(recordingSec)}s / 20s (Click to save)`
-              : 'Record 20s Clip'
-          }
+          className={`ctrl-btn ${openPanel === 'garden' ? 'is-active' : ''}`}
+          onClick={() => togglePanel('garden')}
+          aria-label="Choose flower variety, mood theme, and sleep timer"
+          title={`Garden & Mood (${theme.label})`}
         >
-          {isRecording ? <Square size={13} fill="currentColor" /> : <Video size={15} />}
+          <Flower2 size={16} style={{ color: theme.swatch }} />
         </button>
 
         <button
           type="button"
-          className={`ctrl-btn ${pureGarden ? 'is-active' : ''}`}
-          onClick={onTogglePureGarden}
-          aria-label={pureGarden ? 'Show lyrics' : 'Pure Garden mode (hide lyrics)'}
-          title={pureGarden ? 'Show Lyrics (G)' : 'Pure Garden: Hide Lyrics (G)'}
+          className={`ctrl-btn ${openPanel === 'tools' ? 'is-active' : ''} ${
+            isRecording ? 'is-recording' : isRoomConnected ? 'is-connected' : ''
+          }`}
+          onClick={() => togglePanel('tools')}
+          aria-label="More tools and settings"
+          title="More Tools (Lyrics, Sync, Connect, Record)"
         >
-          {pureGarden ? <EyeOff size={15} /> : <Eye size={15} />}
-        </button>
-
-        <button
-          type="button"
-          className={`ctrl-btn ${reducedMotion ? 'is-active' : ''}`}
-          onClick={onToggleReducedMotion}
-          aria-label={reducedMotion ? 'Disable reduced motion' : 'Enable reduced motion'}
-          title={reducedMotion ? 'Reduced motion: On' : 'Reduced motion: Off'}
-        >
-          <Sparkles size={16} />
-        </button>
-
-        <button
-          type="button"
-          className="ctrl-btn"
-          onClick={onOpenStudio}
-          aria-label="Upload audio and edit lyrics"
-          title="Files, Lyrics & Tap-Along"
-        >
-          <SlidersHorizontal size={16} />
+          <LayoutGrid size={15} />
         </button>
 
         <button

@@ -1075,6 +1075,76 @@ body,
   gap: 6px;
 }
 
+/* Tools Popover */
+.tools-popover {
+  width: min(390px, calc(100vw - 24px));
+}
+
+.tools-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.tools-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--warm-white);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.tools-tile:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.tools-tile.is-active {
+  background: rgba(234, 184, 194, 0.14);
+  border-color: rgba(234, 184, 194, 0.42);
+}
+
+.tools-tile.is-connected {
+  background: rgba(110, 231, 183, 0.12);
+  border-color: rgba(110, 231, 183, 0.4);
+  color: #6ee7b7;
+}
+
+.tools-tile.is-recording {
+  background: rgba(248, 113, 113, 0.14);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #f87171;
+}
+
+.tools-tile-title {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--warm-white);
+}
+
+.tools-tile-sub {
+  display: block;
+  font-size: 0.66rem;
+  color: var(--warm-muted);
+}
+
+.tools-sync-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.78rem;
+  color: var(--warm-muted);
+}
+
 @media (max-width: 480px) {
   .garden-flower-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1517,7 +1587,7 @@ body,
 .player-controls-wrap {
   position: relative;
   width: 100%;
-  max-width: min(940px, calc(100vw - 24px));
+  max-width: min(620px, calc(100vw - 24px));
   transition: opacity 0.45s ease, transform 0.45s ease;
 }
 
@@ -1535,12 +1605,10 @@ body,
 
 .player-controls-bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 6px 8px;
-  padding: 8px 14px;
-  border-radius: 26px;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
   background: var(--surface-glass);
   border: 1px solid var(--surface-border);
   backdrop-filter: blur(18px);
