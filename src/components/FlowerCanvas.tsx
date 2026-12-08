@@ -504,8 +504,57 @@ function drawStemAndFlower(
 
   ctx.save();
   ctx.translate(hx, hy);
+  ctx.rotate(swayOffset * 0.004);
   ctx.scale(headScale * bassScale, headScale * bassScale);
   drawFlowerHead(ctx, species, sprites, flowerProgress, isMain, bass, swayOffset, theme);
+  ctx.restore();
+}
+
+function drawBassHalos(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  centerY: number,
+  clockTime: number,
+  songProgress: number,
+  bass: number,
+  baseScale: number,
+  stamenColor: string
+) {
+  if (songProgress < 0.14) return;
+  ctx.save();
+  ctx.strokeStyle = stamenColor;
+  for (let i = 0; i < 2; i++) {
+    const phase = (clockTime * 0.35 + i * 0.5) % 1;
+    const radius = (52 + phase * 115 + bass * 26) * baseScale;
+    const alpha = Math.sin(phase * Math.PI) * (0.07 + bass * 0.14);
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawAmbientBokeh(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  clockTime: number,
+  bass: number,
+  auraRgba: string
+) {
+  ctx.save();
+  ctx.fillStyle = auraRgba;
+  for (let i = 0; i < 6; i++) {
+    const x = w * (0.12 + ((i * 0.17) % 0.78)) + Math.sin(clockTime * 0.25 + i * 1.9) * 32;
+    const y = h * (0.18 + ((i * 0.23) % 0.65)) + Math.cos(clockTime * 0.22 + i * 1.3) * 24;
+    const r = (26 + (i % 3) * 18) * (1 + bass * 0.12);
+    ctx.globalAlpha = 0.22 + 0.14 * Math.sin(clockTime * 0.6 + i);
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -653,6 +702,11 @@ export function FlowerCanvas({
 
       const baseScale = Math.min(1.05, Math.max(0.68, Math.min(w, h) / 760));
       const baseY = h * 0.84;
+
+      if (!rm) {
+        drawAmbientBokeh(ctx, w, h, t, bass, th.auraRgba);
+        drawBassHalos(ctx, centerX, centerY, t, songProgress, bass, baseScale, th.stamenColor);
+      }
 
       for (const comp of COMPANIONS) {
         const compProg = rangeProgress(songProgress, comp.startAt, comp.endAt);

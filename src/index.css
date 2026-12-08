@@ -281,6 +281,23 @@ body,
   border-radius: 50%;
   background: var(--accent-petal);
   box-shadow: 0 0 12px var(--accent-petal);
+  animation: dotPulse 2.2s ease-in-out infinite;
+}
+
+.reduced-motion .center-start-dot {
+  animation: none;
+}
+
+@keyframes dotPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 10px var(--accent-petal);
+  }
+  50% {
+    transform: scale(1.35);
+    box-shadow: 0 0 20px var(--accent-petal), 0 0 32px rgba(249, 223, 159, 0.45);
+  }
 }
 
 /* Lower Third Lyrics */
@@ -525,6 +542,21 @@ body,
   opacity: 0.14;
   pointer-events: none;
   transform: translateZ(0);
+  animation: coverDrift 20s ease-in-out infinite;
+}
+
+.reduced-motion .bg-cover-wash {
+  animation: none;
+}
+
+@keyframes coverDrift {
+  0%,
+  100% {
+    transform: scale(1.04) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.12) translate3d(-1.5%, 1.2%, 0);
+  }
 }
 
 .center-start-actions {
