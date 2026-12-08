@@ -30,6 +30,7 @@ import {
   MOOD_THEMES,
   type MoodThemeId,
 } from '../types/theme';
+import type { LyricPosition } from './LyricStage';
 
 interface PlayerControlsProps {
   visible: boolean;
@@ -44,6 +45,7 @@ interface PlayerControlsProps {
   hasCoverArt: boolean;
   flowerId: FlowerSpeciesId;
   fontId: LyricFontId;
+  lyricPosition: LyricPosition;
   offsetSec: number;
   isRoomConnected: boolean;
   autoPlayMode: 'off' | 'queue' | 'shuffle';
@@ -64,6 +66,7 @@ interface PlayerControlsProps {
   onAutoPaletteFromCover: () => void;
   onSelectFlower: (id: FlowerSpeciesId) => void;
   onSelectFont: (id: LyricFontId) => void;
+  onSelectLyricPosition: (pos: LyricPosition) => void;
   onNudgeOffset: (delta: number) => void;
   onOpenConnected: () => void;
   onOpenLyrics: () => void;
@@ -92,6 +95,7 @@ export function PlayerControls({
   hasCoverArt,
   flowerId,
   fontId,
+  lyricPosition,
   offsetSec,
   isRoomConnected,
   autoPlayMode,
@@ -112,6 +116,7 @@ export function PlayerControls({
   onAutoPaletteFromCover,
   onSelectFlower,
   onSelectFont,
+  onSelectLyricPosition,
   onNudgeOffset,
   onOpenConnected,
   onOpenLyrics,
@@ -399,6 +404,28 @@ export function PlayerControls({
                 <span className="tools-tile-sub">{reducedMotion ? 'Reduced' : 'Full cinema'}</span>
               </div>
             </button>
+          </div>
+
+          <div className="tools-sync-row">
+            <span>Lyric Position</span>
+            <div className="tools-pos-group">
+              {(
+                [
+                  { id: 'lower', label: 'Lower' },
+                  { id: 'center', label: 'Center' },
+                  { id: 'notch', label: 'Top Notch' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`tools-pos-btn ${lyricPosition === opt.id ? 'is-active' : ''}`}
+                  onClick={() => onSelectLyricPosition(opt.id)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="tools-sync-row">

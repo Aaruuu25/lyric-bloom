@@ -11,12 +11,16 @@ import {
   WORD_BLOOM_DURATION,
 } from '../utils/ribbonMath';
 
+export type LyricPosition = 'lower' | 'center' | 'notch';
+
 interface LyricStageProps {
   lines: LyricLine[];
   currentTime: number;
   offsetSec?: number;
   isPlaying: boolean;
   reducedMotion: boolean;
+  position?: LyricPosition;
+  coverUrl?: string | null;
 }
 
 function renderConstellation(
@@ -181,6 +185,8 @@ export function LyricStage({
   offsetSec = 0,
   isPlaying,
   reducedMotion,
+  position = 'lower',
+  coverUrl = null,
 }: LyricStageProps) {
   if (lines.length === 0) {
     return null;
@@ -208,6 +214,55 @@ export function LyricStage({
   }
 
   const lastExiting = exitingLines.length > 0 ? exitingLines[exitingLines.length - 1] : null;
+
+  // Compact Dynamic Island / Top Notch Pill Mode
+  if (position === 'notch') {
+    if (!activeLine && !isPlaying) return null;
+
+    const chars = activeLine ? Array.from(activeLine.text) : [];
+    const span = activeLine ? Math.max(0.5, activeLine.endTime - activeLine.startTime) : 1;
+    const typingWin = Math.min(span * 0.72, Math.max(0.85, chars.length * 0.042));
+    const revealed = activeLine
+      ? reducedMotion
+        ? chars.length
+        : Math.min(
+            chars.length,
+            Math.floor((Math.max(0, clockTime - activeLine.startTime) / typingWin) * chars.length) + 1
+          )
+      : 0;
+
+    return (
+      <div className="notch-lyric-wrap" aria-live="polite">
+        <div className="notch-lyric-pill">
+          {coverUrl ? (
+            <img src={coverUrl} alt="" className="notch-cover" />
+          ) : (
+            <span className="notch-dot" aria-hidden="true" />
+          )}
+
+          {activeLine ? (
+            <span className="notch-text">
+              <span className="notch-typed">{chars.slice(0, revealed).join('')}</span>
+              {revealed < chars.length && (
+                <span className="notch-untyped" aria-hidden="true">
+                  {chars.slice(revealed).join('')}
+                </span>
+              )}
+            </span>
+          ) : (
+            <span className="notch-inst">
+              <span className="instrumental-bars" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+              <span>Instrumental</span>
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   if (!activeLine && !lastExiting) {
     if (!isPlaying) {

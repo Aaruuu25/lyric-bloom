@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SkipForward, X } from 'lucide-react';
 import { FlowerCanvas } from './components/FlowerCanvas';
-import { LyricStage } from './components/LyricStage';
+import { type LyricPosition, LyricStage } from './components/LyricStage';
 import { NowPlayingCard } from './components/NowPlayingCard';
 import { PlayerControls } from './components/PlayerControls';
 import type { StudioTab } from './components/TrackStudioModal';
@@ -73,6 +73,15 @@ export function App() {
   const [customColor, setCustomColor] = useState('#e8a4b4');
   const [flowerId, setFlowerId] = useState<FlowerSpeciesId>('rose-up');
   const [fontId, setFontId] = useState<LyricFontId>('cormorant');
+  const [lyricPosition, setLyricPosition] = useState<LyricPosition>(() => {
+    try {
+      const saved = localStorage.getItem('lyric-bloom:lyric-pos');
+      if (saved === 'lower' || saved === 'center' || saved === 'notch') return saved;
+    } catch {
+      // ignore
+    }
+    return 'lower';
+  });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [pureGarden, setPureGarden] = useState(false);
   const [sleepEndAt, setSleepEndAt] = useState<number | null>(null);
@@ -409,6 +418,15 @@ export function App() {
     },
     [activeVideoId, refreshLibrary]
   );
+
+  const handleSelectLyricPosition = useCallback((pos: LyricPosition) => {
+    setLyricPosition(pos);
+    try {
+      localStorage.setItem('lyric-bloom:lyric-pos', pos);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const registerObjectUrl = (url: string) => {
     objectUrlsRef.current.push(url);
@@ -849,15 +867,26 @@ export function App() {
         )}
       </main>
 
-      {/* Lower-third cinematic lyrics (hidden in Pure Garden mode) */}
+      {/* Cinematic lyrics (Lower / Center / Top Notch — hidden in Pure Garden mode) */}
       {!pureGarden && (
-        <section className="stage-lower-third" aria-label="Lyrics">
+        <section
+          className={
+            lyricPosition === 'notch'
+              ? 'stage-notch-lyrics'
+              : lyricPosition === 'center'
+                ? 'stage-center-lyrics'
+                : 'stage-lower-third'
+          }
+          aria-label="Lyrics"
+        >
           <LyricStage
             lines={lines}
             currentTime={currentTime}
             offsetSec={offsetSec}
             isPlaying={isPlaying}
             reducedMotion={reducedMotion}
+            position={lyricPosition}
+            coverUrl={sanitizeImageUrl(meta.coverUrl)}
           />
         </section>
       )}
@@ -877,6 +906,7 @@ export function App() {
           hasCoverArt={Boolean(sanitizeImageUrl(meta.coverUrl))}
           flowerId={flowerId}
           fontId={fontId}
+          lyricPosition={lyricPosition}
           offsetSec={offsetSec}
           isRoomConnected={room.status === 'connected'}
           autoPlayMode={autoPlayMode}
@@ -897,6 +927,7 @@ export function App() {
           onAutoPaletteFromCover={handleAutoPaletteFromCover}
           onSelectFlower={handleSelectFlower}
           onSelectFont={handleSelectFont}
+          onSelectLyricPosition={handleSelectLyricPosition}
           onNudgeOffset={(delta) =>
             handleChangeOffset(Number((offsetSec + delta).toFixed(2)))
           }
