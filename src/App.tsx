@@ -876,7 +876,9 @@ export function App() {
           controlsVisible={controlsVisible}
           canFavorite={Boolean(activeVideoId)}
           isFavorite={activeIsFavorite}
+          isPipOpen={isPipOpen}
           onToggleFavorite={handleToggleActiveFavorite}
+          onTogglePip={handleTogglePip}
           onShareClick={handleShareActive}
           onEditClick={() => openStudio('files')}
         />

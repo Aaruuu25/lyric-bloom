@@ -1,4 +1,4 @@
-import { Disc3, Heart, Pencil, Share2 } from 'lucide-react';
+import { Disc3, Heart, Pencil, PictureInPicture2, Share2 } from 'lucide-react';
 import type { TrackMeta } from '../types/lyrics';
 
 interface NowPlayingCardProps {
@@ -8,7 +8,9 @@ interface NowPlayingCardProps {
   controlsVisible: boolean;
   canFavorite: boolean;
   isFavorite: boolean;
+  isPipOpen: boolean;
   onToggleFavorite: () => void;
+  onTogglePip: () => void;
   onShareClick: () => void;
   onEditClick: () => void;
 }
@@ -20,7 +22,9 @@ export function NowPlayingCard({
   controlsVisible,
   canFavorite,
   isFavorite,
+  isPipOpen,
   onToggleFavorite,
+  onTogglePip,
   onShareClick,
   onEditClick,
 }: NowPlayingCardProps) {
@@ -69,6 +73,18 @@ export function NowPlayingCard({
           </button>
         </>
       )}
+
+      <button
+        type="button"
+        className={`now-playing-edit ${
+          isPipOpen ? 'is-active' : controlsVisible ? 'is-visible' : 'is-subtle'
+        }`}
+        onClick={onTogglePip}
+        title={isPipOpen ? 'Close floating PiP screen' : 'Float lyrics on top of screen (PiP)'}
+        aria-label={isPipOpen ? 'Close floating PiP screen' : 'Float lyrics on top of screen'}
+      >
+        <PictureInPicture2 size={13} />
+      </button>
 
       <button
         type="button"

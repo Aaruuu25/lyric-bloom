@@ -49,7 +49,7 @@ export async function openFloatingLyricPip(opts: {
 
   if (docPip && typeof docPip.requestWindow === 'function') {
     try {
-      const pipWin = await docPip.requestWindow({ width: 480, height: 112 });
+      const pipWin = await docPip.requestWindow({ width: 520, height: 96 });
       const doc = pipWin.document;
 
       doc.head.innerHTML = `
@@ -197,8 +197,8 @@ export async function openFloatingLyricPip(opts: {
 
   // Universal fallback: Canvas -> <video>.requestPictureInPicture()
   const canvas = document.createElement('canvas');
-  canvas.width = 560;
-  canvas.height = 120;
+  canvas.width = 640;
+  canvas.height = 140;
   const ctx = canvas.getContext('2d');
   if (!ctx || typeof canvas.captureStream !== 'function') return null;
 
