@@ -6,6 +6,7 @@ import {
   Minimize2,
   Pause,
   Play,
+  Radio,
   Search,
   SlidersHorizontal,
   Sparkles,
@@ -29,6 +30,7 @@ interface PlayerControlsProps {
   themeId: MoodThemeId;
   flowerId: FlowerSpeciesId;
   offsetSec: number;
+  isRoomConnected: boolean;
   onTogglePlay: () => void;
   onSeek: (time: number) => void;
   onToggleFullscreen: () => void;
@@ -36,6 +38,7 @@ interface PlayerControlsProps {
   onSelectTheme: (id: MoodThemeId) => void;
   onSelectFlower: (id: FlowerSpeciesId) => void;
   onNudgeOffset: (delta: number) => void;
+  onOpenConnected: () => void;
   onOpenLibrary: () => void;
   onOpenSearch: () => void;
   onOpenStudio: () => void;
@@ -59,6 +62,7 @@ export function PlayerControls({
   themeId,
   flowerId,
   offsetSec,
+  isRoomConnected,
   onTogglePlay,
   onSeek,
   onToggleFullscreen,
@@ -66,6 +70,7 @@ export function PlayerControls({
   onSelectTheme,
   onSelectFlower,
   onNudgeOffset,
+  onOpenConnected,
   onOpenLibrary,
   onOpenSearch,
   onOpenStudio,
@@ -205,6 +210,16 @@ export function PlayerControls({
           title={`Flower & Mood (${theme.label})`}
         >
           <Flower2 size={16} style={{ color: theme.swatch }} />
+        </button>
+
+        <button
+          type="button"
+          className={`ctrl-btn ${isRoomConnected ? 'is-connected' : ''}`}
+          onClick={onOpenConnected}
+          aria-label="Connect screens"
+          title={isRoomConnected ? 'Connected Screens (Live)' : 'Connect Screens'}
+        >
+          <Radio size={15} />
         </button>
 
         <button

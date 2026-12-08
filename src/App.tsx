@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
+import { ConnectedModal } from './components/ConnectedModal';
 import { FlowerCanvas } from './components/FlowerCanvas';
 import { LyricStage } from './components/LyricStage';
 import { NowPlayingCard } from './components/NowPlayingCard';
 import { PlayerControls } from './components/PlayerControls';
 import { type StudioTab, TrackStudioModal } from './components/TrackStudioModal';
 import { useBassAnalyser } from './hooks/useBassAnalyser';
+import { type TrackSnapshotPayload, useConnectedRoom } from './hooks/useConnectedRoom';
 import { useIdleVisibility } from './hooks/useIdleVisibility';
 import { type MediaSource, useMediaClock } from './hooks/useMediaClock';
 import type { LyricLine, TrackMeta } from './types/lyrics';
@@ -43,6 +45,7 @@ export function App() {
   });
   const [isDemoReady, setIsDemoReady] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
+  const [connectedOpen, setConnectedOpen] = useState(false);
   const [studioTab, setStudioTab] = useState<StudioTab>('youtube');
   const [themeId, setThemeId] = useState<MoodThemeId>('rose-dusk');
   const [flowerId, setFlowerId] = useState<FlowerSpeciesId>('rose-up');
@@ -71,15 +74,99 @@ export function App() {
     duration,
     play,
     pause,
-    togglePlay,
     seek,
   } = useMediaClock(mediaSource);
 
-  const controlsVisible = useIdleVisibility(isPlaying, studioOpen, 3000);
+  const controlsVisible = useIdleVisibility(isPlaying, studioOpen || connectedOpen, 3000);
   const { sampleBass } = useBassAnalyser(audioRef, mediaSource?.type ?? null, isPlaying);
 
   const activeVideoId = mediaSource?.type === 'youtube' ? mediaSource.videoId : null;
   const activeIsFavorite = isSongFavorite(activeVideoId);
+
+  const room = useConnectedRoom({
+    currentTime,
+    isPlaying,
+    getSnapshot: () => ({
+      sourceType: mediaSource?.type === 'youtube' ? 'youtube' : 'demo',
+      videoId: activeVideoId,
+      meta,
+      lrcText,
+      offsetSec,
+      themeId,
+      flowerId,
+      isPlaying,
+      position: currentTime,
+    }),
+    onApplySnapshot: (snap: TrackSnapshotPayload) => {
+      setThemeId(snap.themeId);
+      setFlowerId(snap.flowerId);
+      setOffsetSec(snap.offsetSec);
+      if (snap.sourceType === 'youtube' && snap.videoId) {
+        setMediaSource({ type: 'youtube', videoId: snap.videoId });
+        setMeta(snap.meta);
+        setLrcText(snap.lrcText);
+        setLines(parseLrc(snap.lrcText).lines);
+      }
+      window.setTimeout(() => {
+        seek(snap.position);
+        if (snap.isPlaying) {
+          play();
+        } else {
+          pause();
+        }
+      }, 250);
+    },
+    onRemoteTransport: (action, position) => {
+      if (action === 'play') {
+        seek(position);
+        play();
+      } else if (action === 'pause') {
+        seek(position);
+        pause();
+      } else if (action === 'seek') {
+        seek(position);
+      }
+    },
+  });
+
+  const handleUserPlay = useCallback(async () => {
+    await play();
+    room.broadcastTransport('play', currentTime);
+  }, [play, room, currentTime]);
+
+  const handleUserPause = useCallback(() => {
+    pause();
+    room.broadcastTransport('pause', currentTime);
+  }, [pause, room, currentTime]);
+
+  const handleUserTogglePlay = useCallback(async () => {
+    if (isPlaying) {
+      handleUserPause();
+    } else {
+      await handleUserPlay();
+    }
+  }, [isPlaying, handleUserPause, handleUserPlay]);
+
+  const handleUserSeek = useCallback(
+    (time: number) => {
+      seek(time);
+      room.broadcastTransport('seek', time);
+    },
+    [seek, room]
+  );
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const joinRoomCode = params.get('room');
+    if (joinRoomCode) {
+      if (room.isConfigured) {
+        room.joinRoom(joinRoomCode);
+      } else {
+        setConnectedOpen(true);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleSelectTheme = useCallback(
     (nextId: MoodThemeId) => {
@@ -224,13 +311,13 @@ export function App() {
 
       if (e.code === 'Space') {
         e.preventDefault();
-        togglePlay();
+        handleUserTogglePlay();
       } else if (e.code === 'ArrowLeft') {
         e.preventDefault();
-        seek(currentTime - 5);
+        handleUserSeek(currentTime - 5);
       } else if (e.code === 'ArrowRight') {
         e.preventDefault();
-        seek(currentTime + 5);
+        handleUserSeek(currentTime + 5);
       } else if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
         toggleFullscreen();
@@ -238,7 +325,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [studioOpen, togglePlay, seek, currentTime, toggleFullscreen]);
+  }, [studioOpen, connectedOpen, handleUserTogglePlay, handleUserSeek, currentTime, toggleFullscreen]);
 
   const handleUploadAudio = (file: File) => {
     const url = URL.createObjectURL(file);
@@ -281,6 +368,7 @@ export function App() {
       lrcText: newLrcText,
     });
     refreshLibrary();
+    window.setTimeout(() => room.broadcastTrackChange(), 50);
   };
 
   const handlePlaySavedSong = (song: SavedSong) => {
@@ -436,7 +524,7 @@ export function App() {
       </header>
 
       {/* Centre stage */}
-      <main className="stage-center" onClick={() => !studioOpen && togglePlay()}>
+      <main className="stage-center" onClick={() => !studioOpen && !connectedOpen && handleUserTogglePlay()}>
         {ytError && (
           <div className="center-error-pill" onClick={(e) => e.stopPropagation()}>
             <span>{ytError}</span>
@@ -455,7 +543,7 @@ export function App() {
             <button
               type="button"
               className="center-start-hint"
-              onClick={() => play()}
+              onClick={() => handleUserPlay()}
             >
               <span className="center-start-dot" aria-hidden="true" />
               <span>Press to begin</span>
@@ -496,8 +584,9 @@ export function App() {
           themeId={themeId}
           flowerId={flowerId}
           offsetSec={offsetSec}
-          onTogglePlay={togglePlay}
-          onSeek={seek}
+          isRoomConnected={room.status === 'connected'}
+          onTogglePlay={handleUserTogglePlay}
+          onSeek={handleUserSeek}
           onToggleFullscreen={toggleFullscreen}
           onToggleReducedMotion={() => setReducedMotion((v) => !v)}
           onSelectTheme={handleSelectTheme}
@@ -505,6 +594,7 @@ export function App() {
           onNudgeOffset={(delta) =>
             handleChangeOffset(Number((offsetSec + delta).toFixed(2)))
           }
+          onOpenConnected={() => setConnectedOpen(true)}
           onOpenLibrary={() => openStudio('library')}
           onOpenSearch={() => openStudio('youtube')}
           onOpenStudio={() => openStudio('files')}
@@ -516,6 +606,22 @@ export function App() {
           {toastMsg}
         </div>
       )}
+
+      <ConnectedModal
+        isOpen={connectedOpen}
+        onClose={() => setConnectedOpen(false)}
+        roomCode={room.roomCode}
+        role={room.role}
+        status={room.status}
+        peerCount={room.peerCount}
+        errorMsg={room.errorMsg}
+        creds={room.creds}
+        isConfigured={room.isConfigured}
+        onSaveCreds={room.updateCreds}
+        onStartHost={room.startHostSession}
+        onJoinRoom={room.joinRoom}
+        onLeaveRoom={room.leaveRoom}
+      />
 
       <TrackStudioModal
         isOpen={studioOpen}

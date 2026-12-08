@@ -1012,6 +1012,205 @@ body,
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
 }
 
+/* Connected Screens Modal */
+.ctrl-btn.is-connected {
+  color: #6ee7b7;
+  background: rgba(110, 231, 183, 0.14);
+}
+
+.conn-active-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 16px;
+  border-radius: 14px;
+  background: rgba(5, 6, 12, 0.55);
+  border: 1px solid rgba(247, 240, 230, 0.12);
+}
+
+.conn-status-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.conn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 500;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--warm-white);
+}
+
+.conn-badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fbbf24;
+}
+
+.conn-badge.is-connected .conn-badge-dot {
+  background: #34d399;
+  box-shadow: 0 0 10px #34d399;
+}
+
+.conn-peers {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  color: var(--warm-muted);
+}
+
+.conn-code-block {
+  text-align: center;
+}
+
+.conn-code-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--warm-muted);
+}
+
+.conn-code-value {
+  margin-top: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 2.1rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  color: #f9df9f;
+}
+
+.conn-qr-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.conn-qr-wrap img {
+  width: 164px;
+  height: 164px;
+  display: block;
+}
+
+.conn-qr-wrap span {
+  font-size: 0.74rem;
+  color: var(--warm-muted);
+}
+
+.conn-actions-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.conn-setup-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.conn-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(5, 6, 12, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.conn-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--warm-white);
+}
+
+.conn-card p {
+  margin: 0;
+  font-size: 0.77rem;
+  color: var(--warm-muted);
+  line-height: 1.45;
+  flex: 1;
+}
+
+.conn-join-row {
+  display: flex;
+  gap: 6px;
+}
+
+.conn-join-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(14, 16, 28, 0.75);
+  color: var(--warm-white);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.86rem;
+  letter-spacing: 0.1em;
+  outline: none;
+}
+
+.conn-config-wrap {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 10px;
+}
+
+.conn-config-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: var(--warm-muted);
+  font-size: 0.76rem;
+  cursor: pointer;
+  padding: 2px 0;
+}
+
+.conn-config-toggle:hover {
+  color: var(--warm-white);
+}
+
+.conn-config-form {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.conn-config-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .conn-setup-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Bottom Controls */
 .stage-controls {
   position: absolute;
