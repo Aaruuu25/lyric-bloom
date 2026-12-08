@@ -17,6 +17,7 @@ export interface SavedSong {
   lrcText: string;
   offsetSec: number;
   themeId: MoodThemeId;
+  customColor?: string;
   flowerId?: FlowerSpeciesId;
   fontId?: LyricFontId;
   collection?: string;
@@ -76,6 +77,7 @@ export function recordYouTubePlay(entry: {
   lrcText: string;
   offsetSec: number;
   themeId: MoodThemeId;
+  customColor?: string;
   flowerId?: FlowerSpeciesId;
 }): SavedSong[] {
   const now = Date.now();
@@ -105,7 +107,10 @@ export function recordYouTubePlay(entry: {
 export function updateSavedSongSettings(
   videoId: string,
   patch: Partial<
-    Pick<SavedSong, 'offsetSec' | 'themeId' | 'flowerId' | 'fontId' | 'collection' | 'lrcText' | 'meta'>
+    Pick<
+      SavedSong,
+      'offsetSec' | 'themeId' | 'customColor' | 'flowerId' | 'fontId' | 'collection' | 'lrcText' | 'meta'
+    >
   >
 ): void {
   const id = `yt:${videoId}`;
@@ -122,6 +127,7 @@ export function toggleFavoriteSong(entry: {
   lrcText: string;
   offsetSec: number;
   themeId: MoodThemeId;
+  customColor?: string;
   flowerId?: FlowerSpeciesId;
 }): boolean {
   const now = Date.now();

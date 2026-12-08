@@ -1,4 +1,4 @@
-export type MoodThemeId = 'rose-dusk' | 'moonlit-blue' | 'golden-spring';
+export type MoodThemeId = 'rose-dusk' | 'moonlit-blue' | 'golden-spring' | 'custom';
 
 export type LyricFontId =
   | 'cormorant'
@@ -81,7 +81,7 @@ export interface MoodTheme {
   auraRgba: string;
 }
 
-export const MOOD_THEMES: Record<MoodThemeId, MoodTheme> = {
+export const MOOD_THEMES: Record<Exclude<MoodThemeId, 'custom'>, MoodTheme> = {
   'rose-dusk': {
     id: 'rose-dusk',
     label: 'Rose Dusk',

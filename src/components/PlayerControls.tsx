@@ -19,6 +19,7 @@ import {
   Sparkles,
   Square,
   Video,
+  Wand2,
 } from 'lucide-react';
 import {
   FLOWER_SPECIES,
@@ -39,6 +40,8 @@ interface PlayerControlsProps {
   reducedMotion: boolean;
   hasMedia: boolean;
   themeId: MoodThemeId;
+  customColor: string;
+  hasCoverArt: boolean;
   flowerId: FlowerSpeciesId;
   fontId: LyricFontId;
   offsetSec: number;
@@ -57,6 +60,8 @@ interface PlayerControlsProps {
   onSetSleepTimer: (minutes: number | null) => void;
   onCycleAutoPlay: () => void;
   onSelectTheme: (id: MoodThemeId) => void;
+  onSelectCustomColor: (hex: string) => void;
+  onAutoPaletteFromCover: () => void;
   onSelectFlower: (id: FlowerSpeciesId) => void;
   onSelectFont: (id: LyricFontId) => void;
   onNudgeOffset: (delta: number) => void;
@@ -83,6 +88,8 @@ export function PlayerControls({
   reducedMotion,
   hasMedia,
   themeId,
+  customColor,
+  hasCoverArt,
   flowerId,
   fontId,
   offsetSec,
@@ -101,6 +108,8 @@ export function PlayerControls({
   onSetSleepTimer,
   onCycleAutoPlay,
   onSelectTheme,
+  onSelectCustomColor,
+  onAutoPaletteFromCover,
   onSelectFlower,
   onSelectFont,
   onNudgeOffset,
@@ -114,7 +123,8 @@ export function PlayerControls({
 
   const maxDur = duration > 0 ? duration : 1;
   const pct = Math.min(100, Math.max(0, (currentTime / maxDur) * 100));
-  const theme = MOOD_THEMES[themeId];
+  const activeSwatch = themeId === 'custom' ? customColor : MOOD_THEMES[themeId].swatch;
+  const activeThemeLabel = themeId === 'custom' ? 'Custom' : MOOD_THEMES[themeId].label;
 
   const togglePanel = (panel: 'garden' | 'tools') => {
     setOpenPanel((prev) => (prev === panel ? 'none' : panel));
@@ -170,6 +180,39 @@ export function PlayerControls({
                 <span>{m.label}</span>
               </button>
             ))}
+          </div>
+
+          <div className="garden-custom-palette-row">
+            <label
+              className={`garden-mood-pill garden-color-picker ${
+                themeId === 'custom' ? 'is-active' : ''
+              }`}
+              title="Pick custom flower & aura color"
+            >
+              <input
+                type="color"
+                value={customColor}
+                onChange={(e) => onSelectCustomColor(e.target.value)}
+                aria-label="Pick custom flower color"
+              />
+              <span
+                className="ctrl-theme-dot"
+                style={{ backgroundColor: customColor, boxShadow: `0 0 8px ${customColor}` }}
+              />
+              <span>Custom Color</span>
+            </label>
+
+            {hasCoverArt && (
+              <button
+                type="button"
+                className="garden-mood-pill"
+                onClick={onAutoPaletteFromCover}
+                title="Extract flower palette from current cover art"
+              >
+                <Wand2 size={13} />
+                <span>Match Cover</span>
+              </button>
+            )}
           </div>
 
           <div className="garden-popover-header garden-mood-header">
@@ -443,9 +486,9 @@ export function PlayerControls({
           className={`ctrl-btn ${openPanel === 'garden' ? 'is-active' : ''}`}
           onClick={() => togglePanel('garden')}
           aria-label="Choose flower variety, mood theme, and sleep timer"
-          title={`Garden & Mood (${theme.label})`}
+          title={`Garden & Mood (${activeThemeLabel})`}
         >
-          <Flower2 size={16} style={{ color: theme.swatch }} />
+          <Flower2 size={16} style={{ color: activeSwatch }} />
         </button>
 
         <button

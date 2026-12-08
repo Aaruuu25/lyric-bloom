@@ -10,6 +10,24 @@ interface FlowerCanvasProps {
   flowerId: FlowerSpeciesId;
   reducedMotion: boolean;
   sampleBass: (clockTime: number) => number;
+  burstRef?: React.MutableRefObject<((x: number, y: number) => void) | null>;
+}
+
+interface TouchRipple {
+  x: number;
+  y: number;
+  bornAt: number;
+}
+
+interface BurstPetal {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  rot: number;
+  vRot: number;
+  size: number;
+  bornAt: number;
 }
 
 interface CompanionSpec {
@@ -630,9 +648,12 @@ export const FlowerCanvas = memo(function FlowerCanvas({
   flowerId,
   reducedMotion,
   sampleBass,
+  burstRef,
 }: FlowerCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const spritesRef = useRef<{ key: string; sprites: PetalSprites } | null>(null);
+  const ripplesRef = useRef<TouchRipple[]>([]);
+  const burstPetalsRef = useRef<BurstPetal[]>([]);
   const stateRef = useRef({
     currentTime,
     duration,
@@ -655,6 +676,38 @@ export const FlowerCanvas = memo(function FlowerCanvas({
   };
 
   useEffect(() => {
+    if (!burstRef) return;
+    burstRef.current = (x: number, y: number) => {
+      const now = performance.now() / 1000;
+      ripplesRef.current.push({ x, y, bornAt: now });
+      if (ripplesRef.current.length > 10) ripplesRef.current.shift();
+
+      if (!stateRef.current.reducedMotion) {
+        for (let i = 0; i < 8; i++) {
+          const angle = (i / 8) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+          const speed = 38 + Math.random() * 54;
+          burstPetalsRef.current.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 24,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 4.5,
+            size: 13 + Math.random() * 7,
+            bornAt: now,
+          });
+        }
+        if (burstPetalsRef.current.length > 48) {
+          burstPetalsRef.current.splice(0, burstPetalsRef.current.length - 48);
+        }
+      }
+    };
+    return () => {
+      burstRef.current = null;
+    };
+  }, [burstRef]);
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -662,7 +715,7 @@ export const FlowerCanvas = memo(function FlowerCanvas({
 
     const getSprites = (th: MoodTheme, sp: FlowerSpeciesId): PetalSprites => {
       const shape = getPetalShapeForSpecies(sp);
-      const key = `${th.id}:${shape}`;
+      const key = `${th.id}:${th.swatch}:${shape}`;
       if (spritesRef.current?.key === key) {
         return spritesRef.current.sprites;
       }
@@ -782,6 +835,43 @@ export const FlowerCanvas = memo(function FlowerCanvas({
         drawFireflies(ctx, w, h, animClock, songProgress, bass, th.stamenColor);
         drawDriftingPetals(ctx, sprites.mid, w, h, animClock, songProgress);
       }
+
+      // Draw interactive touch ripples & burst petals
+      const realNow = performance.now() / 1000;
+      if (ripplesRef.current.length > 0) {
+        ctx.save();
+        ctx.strokeStyle = th.stamenColor;
+        ripplesRef.current = ripplesRef.current.filter((rp) => {
+          const age = realNow - rp.bornAt;
+          if (age < 0 || age > 1.15) return false;
+          const p = age / 1.15;
+          const ease = 1 - Math.pow(1 - p, 3);
+          ctx.globalAlpha = (1 - p) * 0.45;
+          ctx.lineWidth = 1.6 * (1 - p * 0.5);
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, 12 + ease * 88, 0, Math.PI * 2);
+          ctx.stroke();
+          return true;
+        });
+        ctx.restore();
+      }
+
+      if (burstPetalsRef.current.length > 0) {
+        burstPetalsRef.current = burstPetalsRef.current.filter((bp) => {
+          const age = realNow - bp.bornAt;
+          if (age < 0 || age > 1.65) return false;
+          const p = age / 1.65;
+          const px = bp.x + bp.vx * age * 0.85;
+          const py = bp.y + bp.vy * age + 28 * age * age;
+          const alpha = (1 - p) * 0.78;
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(bp.rot + bp.vRot * age);
+          blitPetal(ctx, sprites.mid, bp.size, bp.size * 0.45, 0.8, alpha);
+          ctx.restore();
+          return true;
+        });
+      }
     };
 
     const resize = () => {
@@ -802,7 +892,14 @@ export const FlowerCanvas = memo(function FlowerCanvas({
     let rafId = 0;
     let lastDraw = 0;
     const loop = (now: number) => {
-      if (stateRef.current.isPlaying || !stateRef.current.hasMedia || now - lastDraw > 120) {
+      const hasInteractiveFx =
+        ripplesRef.current.length > 0 || burstPetalsRef.current.length > 0;
+      if (
+        stateRef.current.isPlaying ||
+        !stateRef.current.hasMedia ||
+        hasInteractiveFx ||
+        now - lastDraw > 120
+      ) {
         drawFrame();
         lastDraw = now;
       }

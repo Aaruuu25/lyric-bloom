@@ -34,7 +34,8 @@ import {
 import { type ClipRecorderHandle, startClipRecording } from './utils/clipRecorder';
 import { parseLrc } from './utils/lrcParser';
 import { autoTimePlainLyrics, searchSyncedLyrics } from './utils/lyricsSearch';
-import { sanitizeImageUrl } from './utils/sanitize';
+import { buildCustomMoodTheme, extractColorFromImage } from './utils/paletteExtractor';
+import { sanitizeHexColor, sanitizeImageUrl } from './utils/sanitize';
 import {
   getLibrary,
   isSongFavorite,
@@ -50,6 +51,7 @@ export function App() {
   const objectUrlsRef = useRef<string[]>([]);
   const ytFallbackQueueRef = useRef<YouTubeSearchResult[]>([]);
   const recorderRef = useRef<ClipRecorderHandle | null>(null);
+  const burstRef = useRef<((x: number, y: number) => void) | null>(null);
 
   const [mediaSource, setMediaSource] = useState<MediaSource>(null);
   const [lrcText, setLrcText] = useState('');
@@ -68,6 +70,7 @@ export function App() {
   const [lyricsOpen, setLyricsOpen] = useState(false);
   const [studioTab, setStudioTab] = useState<StudioTab>('youtube');
   const [themeId, setThemeId] = useState<MoodThemeId>('rose-dusk');
+  const [customColor, setCustomColor] = useState('#e8a4b4');
   const [flowerId, setFlowerId] = useState<FlowerSpeciesId>('rose-up');
   const [fontId, setFontId] = useState<LyricFontId>('cormorant');
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -358,6 +361,33 @@ export function App() {
     [activeVideoId, refreshLibrary]
   );
 
+  const handleSelectCustomColor = useCallback(
+    (hex: string) => {
+      const safe = sanitizeHexColor(hex) ?? '#e8a4b4';
+      setCustomColor(safe);
+      setThemeId('custom');
+      if (activeVideoId) {
+        updateSavedSongSettings(activeVideoId, { themeId: 'custom', customColor: safe });
+        refreshLibrary();
+      }
+    },
+    [activeVideoId, refreshLibrary]
+  );
+
+  const handleAutoPaletteFromCover = useCallback(async () => {
+    const safeCover = sanitizeImageUrl(meta.coverUrl);
+    if (!safeCover) return;
+    const hex = await extractColorFromImage(safeCover);
+    if (!hex) {
+      setToastMsg('Could not read cover colors — try Custom Color');
+      window.setTimeout(() => setToastMsg(null), 2600);
+      return;
+    }
+    handleSelectCustomColor(hex);
+    setToastMsg('Matched flower palette to cover art');
+    window.setTimeout(() => setToastMsg(null), 2200);
+  }, [meta.coverUrl, handleSelectCustomColor]);
+
   const handleSelectFlower = useCallback(
     (nextFlower: FlowerSpeciesId) => {
       setFlowerId(nextFlower);
@@ -573,6 +603,7 @@ export function App() {
     setLrcText(song.lrcText);
     setOffsetSec(song.offsetSec);
     setThemeId(song.themeId);
+    if (song.customColor) setCustomColor(song.customColor);
     if (song.flowerId) setFlowerId(song.flowerId);
     if (song.fontId) setFontId(song.fontId);
     setLines(parseLrc(song.lrcText).lines);
@@ -706,6 +737,11 @@ export function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
+  const activeTheme = useMemo(
+    () => (themeId === 'custom' ? buildCustomMoodTheme(customColor) : MOOD_THEMES[themeId]),
+    [themeId, customColor]
+  );
+
   if (isAdminRoute) {
     return (
       <Suspense fallback={null}>
@@ -743,10 +779,11 @@ export function App() {
         duration={duration}
         isPlaying={isPlaying}
         hasMedia={Boolean(mediaSource)}
-        theme={MOOD_THEMES[themeId]}
+        theme={activeTheme}
         flowerId={flowerId}
         reducedMotion={reducedMotion}
         sampleBass={sampleBass}
+        burstRef={burstRef}
       />
       <div className="bg-film-grain" aria-hidden="true" />
       <div className="bg-vignette" aria-hidden="true" />
@@ -769,8 +806,9 @@ export function App() {
       {/* Centre stage: clicking the bloomed flower when no song is loaded opens Search */}
       <main
         className={`stage-center ${!mediaSource ? 'is-clickable-bloom' : ''}`}
-        onClick={() => {
+        onClick={(e) => {
           if (studioOpen || connectedOpen || lyricsOpen) return;
+          burstRef.current?.(e.clientX, e.clientY);
           if (!mediaSource) {
             openStudio('youtube');
           } else {
@@ -835,6 +873,8 @@ export function App() {
           reducedMotion={reducedMotion}
           hasMedia={Boolean(mediaSource)}
           themeId={themeId}
+          customColor={customColor}
+          hasCoverArt={Boolean(sanitizeImageUrl(meta.coverUrl))}
           flowerId={flowerId}
           fontId={fontId}
           offsetSec={offsetSec}
@@ -853,6 +893,8 @@ export function App() {
           onSetSleepTimer={handleSetSleepTimer}
           onCycleAutoPlay={cycleAutoPlay}
           onSelectTheme={handleSelectTheme}
+          onSelectCustomColor={handleSelectCustomColor}
+          onAutoPaletteFromCover={handleAutoPaletteFromCover}
           onSelectFlower={handleSelectFlower}
           onSelectFont={handleSelectFont}
           onNudgeOffset={(delta) =>

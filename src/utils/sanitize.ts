@@ -61,10 +61,18 @@ export function sanitizeSupabaseUrl(raw: unknown): string {
 }
 
 export function sanitizeThemeId(raw: unknown): MoodThemeId {
+  if (raw === 'custom') return 'custom';
   if (typeof raw === 'string' && raw in MOOD_THEMES) {
     return raw as MoodThemeId;
   }
   return 'rose-dusk';
+}
+
+export function sanitizeHexColor(raw: unknown): string | undefined {
+  if (typeof raw === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.trim())) {
+    return raw.trim();
+  }
+  return undefined;
 }
 
 export function sanitizeFlowerId(raw: unknown): FlowerSpeciesId {

@@ -1083,6 +1083,26 @@ body,
   border-color: rgba(247, 240, 230, 0.36);
 }
 
+.garden-custom-palette-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.garden-color-picker {
+  position: relative;
+}
+
+.garden-color-picker input[type='color'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
 .garden-sleep-label {
   display: inline-flex;
   align-items: center;
