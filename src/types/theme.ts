@@ -1,5 +1,37 @@
 export type MoodThemeId = 'rose-dusk' | 'moonlit-blue' | 'golden-spring';
 
+export type LyricFontId =
+  | 'cormorant'
+  | 'instrument'
+  | 'playfair'
+  | 'cinzel'
+  | 'dancing'
+  | 'caveat'
+  | 'grotesk'
+  | 'mono';
+
+export interface LyricFontOption {
+  id: LyricFontId;
+  label: string;
+  tag: string;
+  cssFamily: string;
+}
+
+export const LYRIC_FONTS: LyricFontOption[] = [
+  { id: 'cormorant', label: 'Cormorant', tag: 'Poetic', cssFamily: "'Cormorant Garamond', Georgia, serif" },
+  { id: 'instrument', label: 'Instrument', tag: 'Cinema', cssFamily: "'Instrument Serif', Georgia, serif" },
+  { id: 'playfair', label: 'Playfair', tag: 'Editorial', cssFamily: "'Playfair Display', Georgia, serif" },
+  { id: 'cinzel', label: 'Cinzel', tag: 'Classical', cssFamily: "'Cinzel', Georgia, serif" },
+  { id: 'dancing', label: 'Dancing', tag: 'Script', cssFamily: "'Dancing Script', cursive" },
+  { id: 'caveat', label: 'Caveat', tag: 'Handwritten', cssFamily: "'Caveat', cursive" },
+  { id: 'grotesk', label: 'Space Grotesk', tag: 'Modern', cssFamily: "'Space Grotesk', sans-serif" },
+  { id: 'mono', label: 'Space Mono', tag: 'Lo-Fi', cssFamily: "'Space Mono', monospace" },
+];
+
+export const LYRIC_FONT_MAP: Record<LyricFontId, LyricFontOption> = Object.fromEntries(
+  LYRIC_FONTS.map((f) => [f.id, f])
+) as Record<LyricFontId, LyricFontOption>;
+
 export type FlowerSpeciesId =
   | 'rose-up'
   | 'tulip'

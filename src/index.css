@@ -344,7 +344,7 @@ body,
 
 .constellation-word {
   position: absolute;
-  font-family: var(--font-serif);
+  font-family: var(--font-lyric, var(--font-serif));
   font-size: calc(clamp(1.12rem, 2.55vw, 2.2rem) * var(--word-scale, 1));
   font-weight: 500;
   line-height: 1.1;
@@ -1073,6 +1073,18 @@ body,
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
+}
+
+.garden-font-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (max-width: 480px) {
+  .garden-font-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* Tools Popover */

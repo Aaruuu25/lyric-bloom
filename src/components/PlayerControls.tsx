@@ -23,6 +23,8 @@ import {
 import {
   FLOWER_SPECIES,
   type FlowerSpeciesId,
+  LYRIC_FONTS,
+  type LyricFontId,
   MOOD_THEME_LIST,
   MOOD_THEMES,
   type MoodThemeId,
@@ -38,6 +40,7 @@ interface PlayerControlsProps {
   hasMedia: boolean;
   themeId: MoodThemeId;
   flowerId: FlowerSpeciesId;
+  fontId: LyricFontId;
   offsetSec: number;
   isRoomConnected: boolean;
   autoPlayMode: 'off' | 'queue' | 'shuffle';
@@ -55,6 +58,7 @@ interface PlayerControlsProps {
   onCycleAutoPlay: () => void;
   onSelectTheme: (id: MoodThemeId) => void;
   onSelectFlower: (id: FlowerSpeciesId) => void;
+  onSelectFont: (id: LyricFontId) => void;
   onNudgeOffset: (delta: number) => void;
   onOpenConnected: () => void;
   onOpenLyrics: () => void;
@@ -80,6 +84,7 @@ export function PlayerControls({
   hasMedia,
   themeId,
   flowerId,
+  fontId,
   offsetSec,
   isRoomConnected,
   autoPlayMode,
@@ -97,6 +102,7 @@ export function PlayerControls({
   onCycleAutoPlay,
   onSelectTheme,
   onSelectFlower,
+  onSelectFont,
   onNudgeOffset,
   onOpenConnected,
   onOpenLyrics,
@@ -162,6 +168,25 @@ export function PlayerControls({
                   style={{ backgroundColor: m.swatch, boxShadow: `0 0 8px ${m.swatch}` }}
                 />
                 <span>{m.label}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="garden-popover-header garden-mood-header">
+            <span>Lyric Font (8)</span>
+          </div>
+          <div className="garden-font-grid">
+            {LYRIC_FONTS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                className={`garden-flower-pill ${fontId === f.id ? 'is-active' : ''}`}
+                onClick={() => onSelectFont(f.id)}
+              >
+                <span className="garden-flower-name" style={{ fontFamily: f.cssFamily }}>
+                  {f.label}
+                </span>
+                <span className="garden-flower-tag">{f.tag}</span>
               </button>
             ))}
           </div>

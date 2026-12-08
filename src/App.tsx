@@ -15,6 +15,8 @@ import type { LyricLine, TrackMeta, YouTubeSearchResult } from './types/lyrics';
 import {
   FLOWER_SPECIES,
   type FlowerSpeciesId,
+  LYRIC_FONT_MAP,
+  type LyricFontId,
   MOOD_THEMES,
   type MoodThemeId,
 } from './types/theme';
@@ -54,6 +56,7 @@ export function App() {
   const [studioTab, setStudioTab] = useState<StudioTab>('youtube');
   const [themeId, setThemeId] = useState<MoodThemeId>('rose-dusk');
   const [flowerId, setFlowerId] = useState<FlowerSpeciesId>('rose-up');
+  const [fontId, setFontId] = useState<LyricFontId>('cormorant');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [pureGarden, setPureGarden] = useState(false);
   const [sleepEndAt, setSleepEndAt] = useState<number | null>(null);
@@ -350,6 +353,17 @@ export function App() {
     [activeVideoId, refreshLibrary]
   );
 
+  const handleSelectFont = useCallback(
+    (nextFont: LyricFontId) => {
+      setFontId(nextFont);
+      if (activeVideoId) {
+        updateSavedSongSettings(activeVideoId, { fontId: nextFont });
+        refreshLibrary();
+      }
+    },
+    [activeVideoId, refreshLibrary]
+  );
+
   const registerObjectUrl = (url: string) => {
     objectUrlsRef.current.push(url);
   };
@@ -559,6 +573,7 @@ export function App() {
     setOffsetSec(song.offsetSec);
     setThemeId(song.themeId);
     if (song.flowerId) setFlowerId(song.flowerId);
+    if (song.fontId) setFontId(song.fontId);
     setLines(parseLrc(song.lrcText).lines);
     recordYouTubePlay({
       videoId: song.videoId,
@@ -680,6 +695,7 @@ export function App() {
   return (
     <div
       ref={stageRef}
+      style={{ ['--font-lyric' as string]: LYRIC_FONT_MAP[fontId].cssFamily } as React.CSSProperties}
       className={`cinema-stage ${!controlsVisible ? 'is-idle' : ''} ${
         reducedMotion ? 'reduced-motion' : ''
       }`}
@@ -786,6 +802,7 @@ export function App() {
           hasMedia={Boolean(mediaSource)}
           themeId={themeId}
           flowerId={flowerId}
+          fontId={fontId}
           offsetSec={offsetSec}
           isRoomConnected={room.status === 'connected'}
           autoPlayMode={autoPlayMode}
@@ -803,6 +820,7 @@ export function App() {
           onCycleAutoPlay={cycleAutoPlay}
           onSelectTheme={handleSelectTheme}
           onSelectFlower={handleSelectFlower}
+          onSelectFont={handleSelectFont}
           onNudgeOffset={(delta) =>
             handleChangeOffset(Number((offsetSec + delta).toFixed(2)))
           }
