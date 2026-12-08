@@ -16,6 +16,8 @@ import {
   Shuffle,
   SlidersHorizontal,
   Sparkles,
+  Square,
+  Video,
 } from 'lucide-react';
 import {
   FLOWER_SPECIES,
@@ -40,11 +42,14 @@ interface PlayerControlsProps {
   autoPlayMode: 'off' | 'queue' | 'shuffle';
   pureGarden: boolean;
   sleepMinutesLeft: number | null;
+  isRecording: boolean;
+  recordingSec: number;
   onTogglePlay: () => void;
   onSeek: (time: number) => void;
   onToggleFullscreen: () => void;
   onToggleReducedMotion: () => void;
   onTogglePureGarden: () => void;
+  onToggleRecord: () => void;
   onSetSleepTimer: (minutes: number | null) => void;
   onCycleAutoPlay: () => void;
   onSelectTheme: (id: MoodThemeId) => void;
@@ -79,11 +84,14 @@ export function PlayerControls({
   autoPlayMode,
   pureGarden,
   sleepMinutesLeft,
+  isRecording,
+  recordingSec,
   onTogglePlay,
   onSeek,
   onToggleFullscreen,
   onToggleReducedMotion,
   onTogglePureGarden,
+  onToggleRecord,
   onSetSleepTimer,
   onCycleAutoPlay,
   onSelectTheme,
@@ -309,6 +317,20 @@ export function PlayerControls({
           title="Search YouTube"
         >
           <Search size={16} />
+        </button>
+
+        <button
+          type="button"
+          className={`ctrl-btn ${isRecording ? 'is-recording' : ''}`}
+          onClick={onToggleRecord}
+          aria-label={isRecording ? 'Stop recording clip' : 'Record 20s video clip'}
+          title={
+            isRecording
+              ? `Recording ${Math.floor(recordingSec)}s / 20s (Click to save)`
+              : 'Record 20s Clip'
+          }
+        >
+          {isRecording ? <Square size={13} fill="currentColor" /> : <Video size={15} />}
         </button>
 
         <button

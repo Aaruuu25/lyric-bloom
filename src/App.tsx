@@ -19,6 +19,7 @@ import {
   type MoodThemeId,
 } from './types/theme';
 import { generateDemoTrack } from './utils/demoAudio';
+import { type ClipRecorderHandle, startClipRecording } from './utils/clipRecorder';
 import { parseLrc } from './utils/lrcParser';
 import { autoTimePlainLyrics, searchSyncedLyrics } from './utils/lyricsSearch';
 import {
@@ -35,6 +36,7 @@ export function App() {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const objectUrlsRef = useRef<string[]>([]);
   const ytFallbackQueueRef = useRef<YouTubeSearchResult[]>([]);
+  const recorderRef = useRef<ClipRecorderHandle | null>(null);
 
   const [mediaSource, setMediaSource] = useState<MediaSource>(null);
   const [lrcText, setLrcText] = useState('');
@@ -56,6 +58,8 @@ export function App() {
   const [pureGarden, setPureGarden] = useState(false);
   const [sleepEndAt, setSleepEndAt] = useState<number | null>(null);
   const [sleepMinutesLeft, setSleepMinutesLeft] = useState<number | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingSec, setRecordingSec] = useState(0);
   const [autoPlayMode, setAutoPlayMode] = useState<'off' | 'queue' | 'shuffle'>('queue');
   const [upNextDismissed, setUpNextDismissed] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -159,6 +163,64 @@ export function App() {
     }
     window.setTimeout(() => setToastMsg(null), 2400);
   }, []);
+
+  const liveClipStateRef = useRef({
+    lines,
+    currentTime,
+    offsetSec,
+    meta,
+    pureGarden,
+    reducedMotion,
+  });
+  liveClipStateRef.current = {
+    lines,
+    currentTime,
+    offsetSec,
+    meta,
+    pureGarden,
+    reducedMotion,
+  };
+
+  const handleToggleRecord = useCallback(() => {
+    if (isRecording && recorderRef.current) {
+      recorderRef.current.stop();
+      recorderRef.current = null;
+      return;
+    }
+
+    setIsRecording(true);
+    setRecordingSec(0);
+    setToastMsg('Recording 20s clip…');
+    window.setTimeout(() => setToastMsg(null), 2000);
+
+    recorderRef.current = startClipRecording({
+      getFlowerCanvas: () =>
+        stageRef.current?.querySelector('.flower-canvas') as HTMLCanvasElement | null,
+      getState: () => liveClipStateRef.current,
+      maxSeconds: 20,
+      onTick: (sec) => setRecordingSec(sec),
+      onFinish: (blob, err) => {
+        setIsRecording(false);
+        setRecordingSec(0);
+        recorderRef.current = null;
+        if (err || !blob) {
+          setToastMsg(err || 'Recording failed');
+          window.setTimeout(() => setToastMsg(null), 3000);
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${(liveClipStateRef.current.meta.title || 'petal-and-verse')
+          .replace(/[^a-z0-9-_ ]/gi, '_')
+          .trim()}.webm`;
+        a.click();
+        URL.revokeObjectURL(url);
+        setToastMsg('Clip downloaded (.webm)');
+        window.setTimeout(() => setToastMsg(null), 3000);
+      },
+    });
+  }, [isRecording]);
 
   // Auto-fallback to next playable YouTube search result if an owner restricts embedding
   useEffect(() => {
@@ -704,11 +766,14 @@ export function App() {
           autoPlayMode={autoPlayMode}
           pureGarden={pureGarden}
           sleepMinutesLeft={sleepMinutesLeft}
+          isRecording={isRecording}
+          recordingSec={recordingSec}
           onTogglePlay={handleUserTogglePlay}
           onSeek={handleUserSeek}
           onToggleFullscreen={toggleFullscreen}
           onToggleReducedMotion={() => setReducedMotion((v) => !v)}
           onTogglePureGarden={() => setPureGarden((v) => !v)}
+          onToggleRecord={handleToggleRecord}
           onSetSleepTimer={handleSetSleepTimer}
           onCycleAutoPlay={cycleAutoPlay}
           onSelectTheme={handleSelectTheme}
