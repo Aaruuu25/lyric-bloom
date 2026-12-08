@@ -693,11 +693,6 @@ export function App() {
     setStudioOpen(true);
   };
 
-  const openAdminRoute = useCallback(() => {
-    window.history.pushState(null, '', '/admin');
-    setIsAdminRoute(true);
-  }, []);
-
   const closeAdminRoute = useCallback(() => {
     window.history.pushState(null, '', '/');
     setIsAdminRoute(false);
@@ -864,7 +859,6 @@ export function App() {
             handleChangeOffset(Number((offsetSec + delta).toFixed(2)))
           }
           onOpenConnected={() => setConnectedOpen(true)}
-          onOpenAdmin={openAdminRoute}
           onOpenLyrics={() => setLyricsOpen(true)}
           onOpenLibrary={() => openStudio('library')}
           onOpenSearch={() => openStudio('youtube')}
