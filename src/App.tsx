@@ -1,13 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SkipForward, X } from 'lucide-react';
-import { AdminPage } from './components/AdminPage';
-import { ConnectedModal } from './components/ConnectedModal';
 import { FlowerCanvas } from './components/FlowerCanvas';
-import { LyricsDrawer } from './components/LyricsDrawer';
 import { LyricStage } from './components/LyricStage';
 import { NowPlayingCard } from './components/NowPlayingCard';
 import { PlayerControls } from './components/PlayerControls';
-import { type StudioTab, TrackStudioModal } from './components/TrackStudioModal';
+import type { StudioTab } from './components/TrackStudioModal';
+
+const AdminPage = lazy(() =>
+  import('./components/AdminPage').then((m) => ({ default: m.AdminPage }))
+);
+const ConnectedModal = lazy(() =>
+  import('./components/ConnectedModal').then((m) => ({ default: m.ConnectedModal }))
+);
+const LyricsDrawer = lazy(() =>
+  import('./components/LyricsDrawer').then((m) => ({ default: m.LyricsDrawer }))
+);
+const TrackStudioModal = lazy(() =>
+  import('./components/TrackStudioModal').then((m) => ({ default: m.TrackStudioModal }))
+);
 import { useBassAnalyser } from './hooks/useBassAnalyser';
 import { type TrackSnapshotPayload, useConnectedRoom } from './hooks/useConnectedRoom';
 import { useIdleVisibility } from './hooks/useIdleVisibility';
@@ -702,7 +712,11 @@ export function App() {
   }, []);
 
   if (isAdminRoute) {
-    return <AdminPage onBack={closeAdminRoute} />;
+    return (
+      <Suspense fallback={null}>
+        <AdminPage onBack={closeAdminRoute} />
+      </Suspense>
+    );
   }
 
   return (
@@ -899,66 +913,78 @@ export function App() {
         </div>
       )}
 
-      <LyricsDrawer
-        isOpen={lyricsOpen}
-        onClose={() => setLyricsOpen(false)}
-        lines={lines}
-        currentTime={currentTime}
-        offsetSec={offsetSec}
-        trackTitle={meta.title}
-        onSeekToLine={(time) => handleUserSeek(time)}
-        onNudgeOffset={(delta) =>
-          handleChangeOffset(Number((offsetSec + delta).toFixed(2)))
-        }
-        onOpenEditor={() => openStudio('files')}
-      />
+      {lyricsOpen && (
+        <Suspense fallback={null}>
+          <LyricsDrawer
+            isOpen={lyricsOpen}
+            onClose={() => setLyricsOpen(false)}
+            lines={lines}
+            currentTime={currentTime}
+            offsetSec={offsetSec}
+            trackTitle={meta.title}
+            onSeekToLine={(time) => handleUserSeek(time)}
+            onNudgeOffset={(delta) =>
+              handleChangeOffset(Number((offsetSec + delta).toFixed(2)))
+            }
+            onOpenEditor={() => openStudio('files')}
+          />
+        </Suspense>
+      )}
 
-      <ConnectedModal
-        isOpen={connectedOpen}
-        onClose={() => setConnectedOpen(false)}
-        roomCode={room.roomCode}
-        role={room.role}
-        status={room.status}
-        peerCount={room.peerCount}
-        errorMsg={room.errorMsg}
-        creds={room.creds}
-        isConfigured={room.isConfigured}
-        onSaveCreds={room.updateCreds}
-        onStartHost={room.startHostSession}
-        onJoinRoom={room.joinRoom}
-        onLeaveRoom={room.leaveRoom}
-      />
+      {connectedOpen && (
+        <Suspense fallback={null}>
+          <ConnectedModal
+            isOpen={connectedOpen}
+            onClose={() => setConnectedOpen(false)}
+            roomCode={room.roomCode}
+            role={room.role}
+            status={room.status}
+            peerCount={room.peerCount}
+            errorMsg={room.errorMsg}
+            creds={room.creds}
+            isConfigured={room.isConfigured}
+            onSaveCreds={room.updateCreds}
+            onStartHost={room.startHostSession}
+            onJoinRoom={room.joinRoom}
+            onLeaveRoom={room.leaveRoom}
+          />
+        </Suspense>
+      )}
 
-      <TrackStudioModal
-        isOpen={studioOpen}
-        initialTab={studioTab}
-        onClose={() => setStudioOpen(false)}
-        meta={meta}
-        lrcText={lrcText}
-        offsetSec={offsetSec}
-        currentTime={currentTime}
-        duration={duration}
-        isPlaying={isPlaying}
-        hasMedia={Boolean(mediaSource)}
-        favorites={library.favorites}
-        recents24h={library.recents24h}
-        onPlaySavedSong={handlePlaySavedSong}
-        onToggleSavedFavorite={handleToggleSavedFavorite}
-        onRemoveSavedSong={handleRemoveSavedSong}
-        onSetSongCollection={(videoId, collection) => {
-          updateSavedSongSettings(videoId, { collection });
-          refreshLibrary();
-        }}
-        onLibraryImported={refreshLibrary}
-        onChangeOffset={handleChangeOffset}
-        onUpdateMeta={setMeta}
-        onUploadAudio={handleUploadAudio}
-        onSelectYouTube={handleSelectYouTube}
-        onUpdateYouTubeLyrics={handleUpdateYouTubeLyrics}
-        onApplyLrc={handleApplyLrc}
-        onPlayFromStart={handlePlayFromStart}
-        onPause={pause}
-      />
+      {studioOpen && (
+        <Suspense fallback={null}>
+          <TrackStudioModal
+            isOpen={studioOpen}
+            initialTab={studioTab}
+            onClose={() => setStudioOpen(false)}
+            meta={meta}
+            lrcText={lrcText}
+            offsetSec={offsetSec}
+            currentTime={currentTime}
+            duration={duration}
+            isPlaying={isPlaying}
+            hasMedia={Boolean(mediaSource)}
+            favorites={library.favorites}
+            recents24h={library.recents24h}
+            onPlaySavedSong={handlePlaySavedSong}
+            onToggleSavedFavorite={handleToggleSavedFavorite}
+            onRemoveSavedSong={handleRemoveSavedSong}
+            onSetSongCollection={(videoId, collection) => {
+              updateSavedSongSettings(videoId, { collection });
+              refreshLibrary();
+            }}
+            onLibraryImported={refreshLibrary}
+            onChangeOffset={handleChangeOffset}
+            onUpdateMeta={setMeta}
+            onUploadAudio={handleUploadAudio}
+            onSelectYouTube={handleSelectYouTube}
+            onUpdateYouTubeLyrics={handleUpdateYouTubeLyrics}
+            onApplyLrc={handleApplyLrc}
+            onPlayFromStart={handlePlayFromStart}
+            onPause={pause}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

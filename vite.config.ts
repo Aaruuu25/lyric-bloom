@@ -42,4 +42,15 @@ function youtubeDevApiPlugin(): Plugin {
 
 export default defineConfig({
   plugins: [react(), youtubeDevApiPlugin()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom'],
+          'clerk-vendor': ['@clerk/clerk-react'],
+          'supabase-vendor': ['@supabase/supabase-js'],
+        },
+      },
+    },
+  },
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import type { FlowerSpeciesId, MoodTheme } from '../types/theme';
 
 interface FlowerCanvasProps {
@@ -621,7 +621,7 @@ function drawDriftingPetals(
   }
 }
 
-export function FlowerCanvas({
+export const FlowerCanvas = memo(function FlowerCanvas({
   currentTime,
   duration,
   isPlaying,
@@ -817,4 +817,4 @@ export function FlowerCanvas({
   }, []);
 
   return <canvas ref={canvasRef} className="flower-canvas" aria-hidden="true" />;
-}
+});
