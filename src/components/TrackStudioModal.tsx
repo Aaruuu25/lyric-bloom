@@ -24,7 +24,13 @@ import {
   extractYouTubeVideoId,
   searchSyncedLyrics,
 } from '../utils/lyricsSearch';
-import { formatRelativeTime, type SavedSong } from '../utils/songLibrary';
+import {
+  DEFAULT_COLLECTIONS,
+  exportLibraryJson,
+  formatRelativeTime,
+  importLibraryJson,
+  type SavedSong,
+} from '../utils/songLibrary';
 
 export type StudioTab = 'youtube' | 'library' | 'files' | 'tap';
 
@@ -44,6 +50,8 @@ interface TrackStudioModalProps {
   onPlaySavedSong: (song: SavedSong) => void;
   onToggleSavedFavorite: (song: SavedSong) => void;
   onRemoveSavedSong: (id: string) => void;
+  onSetSongCollection: (videoId: string, collection: string | undefined) => void;
+  onLibraryImported: () => void;
   onChangeOffset: (offset: number) => void;
   onUpdateMeta: (meta: TrackMeta) => void;
   onUploadAudio: (file: File) => void;
@@ -88,6 +96,8 @@ export function TrackStudioModal({
   onPlaySavedSong,
   onToggleSavedFavorite,
   onRemoveSavedSong,
+  onSetSongCollection,
+  onLibraryImported,
   onChangeOffset,
   onUpdateMeta,
   onUploadAudio,
@@ -112,6 +122,10 @@ export function TrackStudioModal({
   const [loadingVideoId, setLoadingVideoId] = useState<string | null>(null);
   const [lyricMatches, setLyricMatches] = useState<LyricMatch[]>([]);
   const [lyricStatus, setLyricStatus] = useState<string | null>(null);
+
+  // Library filter state
+  const [selectedCollection, setSelectedCollection] = useState<string>('All');
+  const [backupStatus, setBackupStatus] = useState<string | null>(null);
 
   // Tap-along state
   const [plainLyrics, setPlainLyrics] = useState(
@@ -569,111 +583,211 @@ export function TrackStudioModal({
           </div>
         ) : tab === 'library' ? (
           <div className="studio-body">
-            <div className="lib-section">
-              <div className="yt-section-label">
-                <Heart size={12} /> Favorites ({favorites.length})
-              </div>
-              {favorites.length === 0 ? (
-                <div className="lib-empty">
-                  Tap the heart icon on any playing song to keep it in your favorites.
-                </div>
-              ) : (
-                <div className="yt-results-list">
-                  {favorites.map((song) => (
-                    <div key={`fav-${song.id}`} className="lib-row">
-                      <button
-                        type="button"
-                        className="lib-play-btn"
-                        onClick={() => {
-                          onPlaySavedSong(song);
-                          onClose();
-                        }}
-                      >
-                        <div className="yt-thumb">
-                          {song.meta.coverUrl && (
-                            <img src={song.meta.coverUrl} alt="" loading="lazy" />
-                          )}
-                        </div>
-                        <div className="yt-result-info">
-                          <div className="yt-result-title">{song.meta.title}</div>
-                          <div className="yt-result-channel">
-                            {song.meta.artist}
-                            {song.offsetSec !== 0
-                              ? ` • Sync ${song.offsetSec > 0 ? '+' : ''}${song.offsetSec.toFixed(1)}s`
-                              : ''}
-                          </div>
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        className="lib-icon-btn is-favorited"
-                        onClick={() => onToggleSavedFavorite(song)}
-                        title="Remove from favorites"
-                        aria-label="Remove from favorites"
-                      >
-                        <Heart size={15} fill="currentColor" />
-                      </button>
-                      <button
-                        type="button"
-                        className="lib-icon-btn"
-                        onClick={() => onRemoveSavedSong(song.id)}
-                        title="Remove"
-                        aria-label="Remove"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            {(() => {
+              const allCollections = Array.from(
+                new Set([
+                  ...DEFAULT_COLLECTIONS,
+                  ...favorites.map((f) => f.collection).filter((c): c is string => Boolean(c)),
+                ])
+              );
+              const filteredFavorites =
+                selectedCollection === 'All'
+                  ? favorites
+                  : favorites.filter((f) => f.collection === selectedCollection);
 
-            <div className="lib-section">
-              <div className="yt-section-label">
-                <Clock size={12} /> Played in Last 24 Hours ({recents24h.length})
-              </div>
-              {recents24h.length === 0 ? (
-                <div className="lib-empty">
-                  Songs you play from YouTube appear here for 24 hours.
-                </div>
-              ) : (
-                <div className="yt-results-list">
-                  {recents24h.map((song) => (
-                    <div key={`rec-${song.id}`} className="lib-row">
+              const handleExportBackup = () => {
+                const json = exportLibraryJson();
+                const blob = new Blob([json], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `petal-and-verse-library-${new Date().toISOString().slice(0, 10)}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                setBackupStatus('Library backup downloaded.');
+              };
+
+              const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                try {
+                  const text = await file.text();
+                  const res = importLibraryJson(text);
+                  onLibraryImported();
+                  setBackupStatus(`Imported ${res.added} new songs (${res.total} total).`);
+                } catch {
+                  setBackupStatus('Invalid library backup file.');
+                }
+              };
+
+              return (
+                <>
+                  <div className="lib-collections-bar">
+                    {['All', ...allCollections].map((col) => (
                       <button
+                        key={col}
                         type="button"
-                        className="lib-play-btn"
-                        onClick={() => {
-                          onPlaySavedSong(song);
-                          onClose();
-                        }}
+                        className={`yt-alt-chip ${selectedCollection === col ? 'is-active' : ''}`}
+                        onClick={() => setSelectedCollection(col)}
                       >
-                        <div className="yt-thumb">
-                          {song.meta.coverUrl && (
-                            <img src={song.meta.coverUrl} alt="" loading="lazy" />
-                          )}
-                        </div>
-                        <div className="yt-result-info">
-                          <div className="yt-result-title">{song.meta.title}</div>
-                          <div className="yt-result-channel">
-                            {song.meta.artist} • {formatRelativeTime(song.playedAt)}
-                          </div>
-                        </div>
+                        {col}
                       </button>
-                      <button
-                        type="button"
-                        className={`lib-icon-btn ${song.isFavorite ? 'is-favorited' : ''}`}
-                        onClick={() => onToggleSavedFavorite(song)}
-                        title={song.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
-                        aria-label={song.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
-                      >
-                        <Heart size={15} fill={song.isFavorite ? 'currentColor' : 'none'} />
-                      </button>
+                    ))}
+                  </div>
+
+                  <div className="lib-section">
+                    <div className="yt-section-label">
+                      <Heart size={12} /> Favorites ({filteredFavorites.length})
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                    {filteredFavorites.length === 0 ? (
+                      <div className="lib-empty">
+                        {selectedCollection === 'All'
+                          ? 'Tap the heart icon on any playing song to keep it in your favorites.'
+                          : `No favorites in "${selectedCollection}" yet.`}
+                      </div>
+                    ) : (
+                      <div className="yt-results-list">
+                        {filteredFavorites.map((song) => (
+                          <div key={`fav-${song.id}`} className="lib-row">
+                            <button
+                              type="button"
+                              className="lib-play-btn"
+                              onClick={() => {
+                                onPlaySavedSong(song);
+                                onClose();
+                              }}
+                            >
+                              <div className="yt-thumb">
+                                {song.meta.coverUrl && (
+                                  <img src={song.meta.coverUrl} alt="" loading="lazy" />
+                                )}
+                              </div>
+                              <div className="yt-result-info">
+                                <div className="yt-result-title">{song.meta.title}</div>
+                                <div className="yt-result-channel">
+                                  {song.meta.artist}
+                                  {song.offsetSec !== 0
+                                    ? ` • Sync ${song.offsetSec > 0 ? '+' : ''}${song.offsetSec.toFixed(1)}s`
+                                    : ''}
+                                </div>
+                              </div>
+                            </button>
+                            <select
+                              className="lib-col-select"
+                              aria-label="Assign mood playlist"
+                              value={song.collection ?? ''}
+                              onChange={(e) =>
+                                onSetSongCollection(
+                                  song.videoId,
+                                  e.target.value || undefined
+                                )
+                              }
+                            >
+                              <option value="">No playlist</option>
+                              {allCollections.map((c) => (
+                                <option key={c} value={c}>
+                                  {c}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              className="lib-icon-btn is-favorited"
+                              onClick={() => onToggleSavedFavorite(song)}
+                              title="Remove from favorites"
+                              aria-label="Remove from favorites"
+                            >
+                              <Heart size={15} fill="currentColor" />
+                            </button>
+                            <button
+                              type="button"
+                              className="lib-icon-btn"
+                              onClick={() => onRemoveSavedSong(song.id)}
+                              title="Remove"
+                              aria-label="Remove"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="lib-section">
+                    <div className="yt-section-label">
+                      <Clock size={12} /> Played in Last 24 Hours ({recents24h.length})
+                    </div>
+                    {recents24h.length === 0 ? (
+                      <div className="lib-empty">
+                        Songs you play from YouTube appear here for 24 hours.
+                      </div>
+                    ) : (
+                      <div className="yt-results-list">
+                        {recents24h.map((song) => (
+                          <div key={`rec-${song.id}`} className="lib-row">
+                            <button
+                              type="button"
+                              className="lib-play-btn"
+                              onClick={() => {
+                                onPlaySavedSong(song);
+                                onClose();
+                              }}
+                            >
+                              <div className="yt-thumb">
+                                {song.meta.coverUrl && (
+                                  <img src={song.meta.coverUrl} alt="" loading="lazy" />
+                                )}
+                              </div>
+                              <div className="yt-result-info">
+                                <div className="yt-result-title">{song.meta.title}</div>
+                                <div className="yt-result-channel">
+                                  {song.meta.artist} • {formatRelativeTime(song.playedAt)}
+                                </div>
+                              </div>
+                            </button>
+                            <button
+                              type="button"
+                              className={`lib-icon-btn ${song.isFavorite ? 'is-favorited' : ''}`}
+                              onClick={() => onToggleSavedFavorite(song)}
+                              title={song.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                              aria-label={
+                                song.isFavorite ? 'Remove from favorites' : 'Add to favorites'
+                              }
+                            >
+                              <Heart size={15} fill={song.isFavorite ? 'currentColor' : 'none'} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="lib-backup-row">
+                    <div className="lib-backup-actions">
+                      <button
+                        type="button"
+                        className="studio-btn-ghost"
+                        onClick={handleExportBackup}
+                      >
+                        <Download size={14} />
+                        <span>Export JSON</span>
+                      </button>
+                      <label className="studio-btn-ghost lib-import-label">
+                        <Upload size={14} />
+                        <span>Import JSON</span>
+                        <input
+                          type="file"
+                          accept=".json,application/json"
+                          onChange={handleImportBackup}
+                        />
+                      </label>
+                    </div>
+                    {backupStatus && <span className="studio-count">{backupStatus}</span>}
+                  </div>
+                </>
+              );
+            })()}
           </div>
         ) : tab === 'files' ? (
           <div className="studio-body">

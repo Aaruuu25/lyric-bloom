@@ -10,9 +10,12 @@ export interface SavedSong {
   offsetSec: number;
   themeId: MoodThemeId;
   flowerId?: FlowerSpeciesId;
+  collection?: string;
   playedAt: number;
   isFavorite: boolean;
 }
+
+export const DEFAULT_COLLECTIONS = ['Midnight', 'Rainy Drive', 'Chill'] as const;
 
 const STORAGE_KEY = 'lyric-bloom:library:v1';
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
@@ -80,6 +83,7 @@ export function recordYouTubePlay(entry: {
     offsetSec: entry.offsetSec,
     themeId: entry.themeId,
     flowerId: entry.flowerId ?? existing?.flowerId,
+    collection: existing?.collection,
     playedAt: now,
     isFavorite: existing?.isFavorite ?? false,
   };
@@ -91,7 +95,7 @@ export function recordYouTubePlay(entry: {
 
 export function updateSavedSongSettings(
   videoId: string,
-  patch: Partial<Pick<SavedSong, 'offsetSec' | 'themeId' | 'flowerId' | 'lrcText' | 'meta'>>
+  patch: Partial<Pick<SavedSong, 'offsetSec' | 'themeId' | 'flowerId' | 'collection' | 'lrcText' | 'meta'>>
 ): void {
   const id = `yt:${videoId}`;
   const items = readRawLibrary();
@@ -143,6 +147,49 @@ export function isSongFavorite(videoId: string | null): boolean {
 export function removeFromLibrary(id: string): void {
   const items = readRawLibrary().filter((i) => i.id !== id);
   writeRawLibrary(items);
+}
+
+export function exportLibraryJson(): string {
+  const items = pruneExpired(readRawLibrary());
+  return JSON.stringify({ version: 1, exportedAt: Date.now(), songs: items }, null, 2);
+}
+
+export function importLibraryJson(rawJson: string): { added: number; total: number } {
+  const parsed = JSON.parse(rawJson) as { songs?: unknown } | unknown[];
+  const incomingList = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === 'object' && Array.isArray((parsed as { songs?: unknown }).songs)
+      ? ((parsed as { songs: unknown[] }).songs)
+      : [];
+
+  const existing = readRawLibrary();
+  const byId = new Map<string, SavedSong>(existing.map((s) => [s.id, s]));
+  let added = 0;
+
+  for (const item of incomingList) {
+    if (!item || typeof item !== 'object') continue;
+    const s = item as Partial<SavedSong>;
+    if (!s.videoId || !s.meta?.title) continue;
+    const id = `yt:${s.videoId}`;
+    if (!byId.has(id)) added++;
+    byId.set(id, {
+      id,
+      sourceType: 'youtube',
+      videoId: s.videoId,
+      meta: s.meta,
+      lrcText: s.lrcText ?? '',
+      offsetSec: typeof s.offsetSec === 'number' ? s.offsetSec : 0,
+      themeId: s.themeId ?? 'rose-dusk',
+      flowerId: s.flowerId,
+      collection: s.collection,
+      playedAt: typeof s.playedAt === 'number' ? s.playedAt : Date.now(),
+      isFavorite: Boolean(s.isFavorite),
+    });
+  }
+
+  const merged = [...byId.values()].slice(0, 60);
+  writeRawLibrary(merged);
+  return { added, total: merged.length };
 }
 
 export function formatRelativeTime(timestamp: number): string {

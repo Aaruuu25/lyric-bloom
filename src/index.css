@@ -909,6 +909,48 @@ body,
   color: #f07b96;
 }
 
+.lib-collections-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.yt-alt-chip.is-active {
+  background: rgba(234, 184, 194, 0.18);
+  border-color: rgba(234, 184, 194, 0.52);
+  color: var(--warm-white);
+}
+
+.lib-col-select {
+  padding: 4px 6px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(10, 12, 22, 0.85);
+  color: var(--warm-muted);
+  font-size: 0.7rem;
+  outline: none;
+  cursor: pointer;
+}
+
+.lib-backup-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.lib-backup-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.lib-import-label input {
+  display: none;
+}
+
 /* Garden Popover (12 Flower Varieties + 3 Mood Themes) */
 .player-controls-wrap {
   position: relative;

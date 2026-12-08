@@ -876,6 +876,11 @@ export function App() {
         onPlaySavedSong={handlePlaySavedSong}
         onToggleSavedFavorite={handleToggleSavedFavorite}
         onRemoveSavedSong={handleRemoveSavedSong}
+        onSetSongCollection={(videoId, collection) => {
+          updateSavedSongSettings(videoId, { collection });
+          refreshLibrary();
+        }}
+        onLibraryImported={refreshLibrary}
         onChangeOffset={handleChangeOffset}
         onUpdateMeta={setMeta}
         onUploadAudio={handleUploadAudio}
