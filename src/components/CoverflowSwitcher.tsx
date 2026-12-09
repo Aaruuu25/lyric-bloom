@@ -62,13 +62,14 @@ export function CoverflowSwitcher({
     if (!isOpen) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      const isRange = (e.target as HTMLElement)?.tagName === 'INPUT';
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
-      } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      } else if (!isRange && (e.key === 'ArrowRight' || e.key === 'ArrowDown')) {
         e.preventDefault();
         setFocusIdx((i) => Math.min(Math.max(0, songs.length - 1), i + 1));
-      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      } else if (!isRange && (e.key === 'ArrowLeft' || e.key === 'ArrowUp')) {
         e.preventDefault();
         setFocusIdx((i) => Math.max(0, i - 1));
       } else if (e.key === 'Enter' && songs[focusIdx]) {
@@ -102,7 +103,7 @@ export function CoverflowSwitcher({
     e.stopPropagation();
     const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
     wheelAccumRef.current += delta;
-    const threshold = 48;
+    const threshold = 32;
     if (Math.abs(wheelAccumRef.current) >= threshold) {
       const dir = wheelAccumRef.current > 0 ? 1 : -1;
       wheelAccumRef.current = 0;
@@ -143,13 +144,13 @@ export function CoverflowSwitcher({
               {songs.map((song, idx) => {
                 const offset = idx - focusIdx;
                 const absOffset = Math.abs(offset);
-                if (absOffset > 4) return null;
+                if (absOffset > 5) return null;
 
                 const tx = offset * 112;
                 const tz = -absOffset * 70;
                 const rotY = offset === 0 ? 0 : offset < 0 ? 26 : -26;
-                const scale = offset === 0 ? 1 : Math.max(0.62, 0.88 - absOffset * 0.1);
-                const opacity = offset === 0 ? 1 : Math.max(0.32, 0.88 - absOffset * 0.18);
+                const scale = offset === 0 ? 1 : Math.max(0.58, 0.88 - absOffset * 0.1);
+                const opacity = absOffset > 4 ? 0 : offset === 0 ? 1 : Math.max(0.32, 0.88 - absOffset * 0.18);
                 const safeCover = sanitizeImageUrl(song.meta.coverUrl);
                 const isActive = song.videoId === activeVideoId;
 
@@ -164,6 +165,7 @@ export function CoverflowSwitcher({
                       transform: `translate3d(${tx}px, 0, ${tz}px) rotateY(${rotY}deg) scale(${scale})`,
                       zIndex: 20 - absOffset,
                       opacity,
+                      pointerEvents: absOffset <= 4 ? 'auto' : 'none',
                     }}
                     onClick={() => {
                       if (offset === 0) {

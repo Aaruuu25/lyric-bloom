@@ -30,9 +30,9 @@
         position: fixed; inset: 0;
         display: grid; place-items: center;
         background: rgba(8, 10, 18, 0.44);
-        backdrop-filter: blur(22px) saturate(160%);
-        -webkit-backdrop-filter: blur(22px) saturate(160%);
-        animation: fadeIn 180ms ease-out;
+        backdrop-filter: blur(24px) saturate(165%);
+        -webkit-backdrop-filter: blur(24px) saturate(165%);
+        animation: fadeIn 200ms cubic-bezier(0.16, 1, 0.3, 1);
       }
       @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
       .stage {
@@ -42,21 +42,27 @@
       .fan {
         position: relative; width: 100%; height: 235px;
         display: flex; align-items: center; justify-content: center;
-        perspective: 1100px;
+        perspective: 1150px;
+        transform-style: preserve-3d;
       }
       .card {
         position: absolute; width: 196px; height: 196px;
         border-radius: 20px; overflow: hidden; padding: 0;
         border: 1.5px solid rgba(255, 255, 255, 0.28);
         background: rgba(20, 22, 36, 0.72); cursor: pointer;
+        will-change: transform, opacity;
         box-shadow: 0 22px 48px rgba(0, 0, 0, 0.58);
-        transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease, border-color 220ms ease;
+        transition:
+          transform 420ms cubic-bezier(0.16, 1, 0.3, 1),
+          opacity 320ms ease,
+          border-color 260ms ease,
+          box-shadow 260ms ease;
       }
       .card.is-center {
-        border-color: rgba(255, 255, 255, 0.72);
-        box-shadow: 0 28px 60px rgba(0, 0, 0, 0.68), 0 0 34px rgba(249, 223, 159, 0.24);
+        border-color: rgba(255, 255, 255, 0.78);
+        box-shadow: 0 28px 60px rgba(0, 0, 0, 0.68), 0 0 34px rgba(249, 223, 159, 0.26);
       }
-      .card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .card img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
       .meta {
         width: min(88vw, 380px); padding: 10px 16px; border-radius: 16px;
         background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.06));
@@ -104,7 +110,7 @@
       .dock-slider { flex: 1; height: 4px; accent-color: #f9df9f; cursor: pointer; }
       .hint { font-size: 12px; color: rgba(247, 240, 230, 0.62); text-align: center; }
       .empty {
-        padding: 24px 28px; border-radius: 18px;
+        padding: 20px 26px; border-radius: 18px;
         background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.06));
         border: 1px solid rgba(255, 255, 255, 0.24);
         backdrop-filter: blur(28px) saturate(180%);
@@ -127,24 +133,21 @@
     backdrop.addEventListener('click', close);
     stage.addEventListener('click', (e) => e.stopPropagation());
 
-    if (noTab || songs.length === 0) {
+    if (noTab) {
       const empty = document.createElement('div');
       empty.className = 'empty';
-      empty.textContent = noTab
-        ? 'Open Lyric Bloom in a tab first to switch songs from anywhere.'
-        : 'No saved or recent songs yet in Lyric Bloom.';
+      empty.textContent = 'Open Lyric Bloom in a tab first to switch songs from anywhere.';
       stage.appendChild(empty);
       backdrop.appendChild(stage);
       shadow.append(style, backdrop);
       document.documentElement.appendChild(host);
-      const onKeyEmpty = (e) => {
+      const onKey = (e) => {
         if (e.key === 'Escape') {
           e.preventDefault();
-          window.removeEventListener('keydown', onKeyEmpty, true);
-          host.remove();
+          close();
         }
       };
-      window.addEventListener('keydown', onKeyEmpty, true);
+      window.addEventListener('keydown', onKey, true);
       return;
     }
 
@@ -213,22 +216,59 @@
     hint.className = 'hint';
     hint.textContent = 'Scroll or ← → • Space play/pause • Enter to switch • Esc to close';
 
-    stage.append(fan, metaBox, dock, hint);
+    if (songs.length > 0) {
+      stage.append(fan, metaBox, dock, hint);
+    } else {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = 'No saved or recent YouTube songs yet — use the player dock below.';
+      stage.append(empty, dock, hint);
+    }
+
     backdrop.appendChild(stage);
     shadow.append(style, backdrop);
     document.documentElement.appendChild(host);
 
     let focusIdx = 0;
-    if (liveState && liveState.activeVideoId) {
+    if (liveState && liveState.activeVideoId && songs.length > 0) {
       const idx = songs.findIndex((s) => s.videoId === liveState.activeVideoId);
       if (idx >= 0) focusIdx = idx;
     }
     let wheelAccum = 0;
     let isScrubbing = false;
+    let seekLockUntil = 0;
+    let playLockUntil = 0;
+
+    // Persistent card nodes so CSS transitions animate smoothly instead of popping!
+    const cardEls = songs.map((song, idx) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'card';
+      if (song.meta && song.meta.coverUrl && /^https?:\/\//i.test(song.meta.coverUrl)) {
+        const img = document.createElement('img');
+        img.src = song.meta.coverUrl;
+        img.alt = (song.meta && song.meta.title) || 'Cover';
+        card.appendChild(img);
+      }
+      card.onclick = () => {
+        if (idx === focusIdx) {
+          chrome.runtime.sendMessage({ type: 'EXT_PLAY_SONG', videoId: song.videoId });
+          close();
+        } else {
+          focusIdx = idx;
+          render();
+        }
+      };
+      fan.appendChild(card);
+      return card;
+    });
 
     const syncDock = () => {
       if (!liveState) return;
-      playBtn.textContent = liveState.isPlaying ? '❚❚' : '▶';
+      const now = Date.now();
+      if (now >= playLockUntil) {
+        playBtn.textContent = liveState.isPlaying ? '❚❚' : '▶';
+      }
       const meta = liveState.meta || {};
       dockTitle.textContent = meta.title || 'Petal & Verse';
       dockArtist.textContent = meta.artist || '';
@@ -241,7 +281,7 @@
       const dur = Number(liveState.duration) || 0;
       const cur = Number(liveState.currentTime) || 0;
       durEl.textContent = fmtTime(dur);
-      if (!isScrubbing) {
+      if (!isScrubbing && now >= seekLockUntil) {
         curEl.textContent = fmtTime(cur);
         slider.max = String(dur > 0 ? dur : 100);
         slider.value = String(dur > 0 ? Math.min(cur, dur) : 0);
@@ -250,38 +290,25 @@
     };
 
     const render = () => {
-      fan.textContent = '';
+      if (songs.length === 0) return;
       focusIdx = Math.max(0, Math.min(songs.length - 1, focusIdx));
-      songs.forEach((song, idx) => {
+      cardEls.forEach((card, idx) => {
         const offset = idx - focusIdx;
         const abs = Math.abs(offset);
-        if (abs > 4) return;
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'card' + (offset === 0 ? ' is-center' : '');
+        const visible = abs <= 5;
+        card.classList.toggle('is-center', offset === 0);
+        card.style.pointerEvents = abs <= 4 ? 'auto' : 'none';
+        card.style.visibility = visible ? 'visible' : 'hidden';
+
         const tx = offset * 108;
         const tz = -abs * 65;
         const rotY = offset === 0 ? 0 : offset < 0 ? 26 : -26;
-        const scale = offset === 0 ? 1 : Math.max(0.62, 0.88 - abs * 0.1);
+        const scale = offset === 0 ? 1 : Math.max(0.58, 0.88 - abs * 0.1);
+        const opacity = abs > 4 ? 0 : offset === 0 ? 1 : Math.max(0.32, 0.88 - abs * 0.18);
+
         card.style.transform = `translate3d(${tx}px, 0, ${tz}px) rotateY(${rotY}deg) scale(${scale})`;
         card.style.zIndex = String(20 - abs);
-        card.style.opacity = String(offset === 0 ? 1 : Math.max(0.32, 0.88 - abs * 0.18));
-        if (song.meta && song.meta.coverUrl && /^https?:\/\//i.test(song.meta.coverUrl)) {
-          const img = document.createElement('img');
-          img.src = song.meta.coverUrl;
-          img.alt = (song.meta && song.meta.title) || 'Cover';
-          card.appendChild(img);
-        }
-        card.onclick = () => {
-          if (offset === 0) {
-            chrome.runtime.sendMessage({ type: 'EXT_PLAY_SONG', videoId: song.videoId });
-            close();
-          } else {
-            focusIdx = idx;
-            render();
-          }
-        };
-        fan.appendChild(card);
+        card.style.opacity = String(opacity);
       });
       const current = songs[focusIdx];
       titleEl.textContent = (current.meta && current.meta.title) || 'Untitled';
@@ -289,6 +316,7 @@
     };
 
     const stepTrack = (dir) => {
+      if (songs.length === 0) return;
       const next = (focusIdx + dir + songs.length) % songs.length;
       focusIdx = next;
       render();
@@ -298,10 +326,11 @@
     prevBtn.onclick = () => stepTrack(-1);
     nextBtn.onclick = () => stepTrack(1);
     playBtn.onclick = () => {
+      playLockUntil = Date.now() + 700;
       chrome.runtime.sendMessage({ type: 'EXT_TOGGLE_PLAY' });
       if (liveState) {
         liveState.isPlaying = !liveState.isPlaying;
-        syncDock();
+        playBtn.textContent = liveState.isPlaying ? '❚❚' : '▶';
       }
     };
     slider.oninput = () => {
@@ -311,6 +340,7 @@
     slider.onchange = () => {
       const t = Number(slider.value);
       isScrubbing = false;
+      seekLockUntil = Date.now() + 900;
       chrome.runtime.sendMessage({ type: 'EXT_SEEK', time: t });
     };
 
@@ -326,9 +356,10 @@
     const onWheel = (e) => {
       e.preventDefault();
       e.stopPropagation();
+      if (songs.length === 0) return;
       const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
       wheelAccum += delta;
-      if (Math.abs(wheelAccum) >= 44) {
+      if (Math.abs(wheelAccum) >= 32) {
         const dir = wheelAccum > 0 ? 1 : -1;
         wheelAccum = 0;
         focusIdx = Math.max(0, Math.min(songs.length - 1, focusIdx + dir));
@@ -342,7 +373,7 @@
         close();
       } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
         e.preventDefault();
-        focusIdx = Math.min(songs.length - 1, focusIdx + 1);
+        focusIdx = Math.min(Math.max(0, songs.length - 1), focusIdx + 1);
         render();
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         e.preventDefault();

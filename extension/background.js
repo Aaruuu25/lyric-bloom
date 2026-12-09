@@ -45,6 +45,7 @@ async function summonSwitcher() {
     try {
       await chrome.scripting.executeScript({
         target: { tabId: lbTab.id },
+        world: 'MAIN',
         func: postToTab,
         args: [{ type: 'LYRIC_BLOOM_EXT_TOGGLE_COVERFLOW' }],
       });
@@ -88,6 +89,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       try {
         const [{ result }] = await chrome.scripting.executeScript({
           target: { tabId: lbTab.id },
+          world: 'MAIN',
           func: readLibraryAndStateFromTab,
         });
         sendResponse({
@@ -110,6 +112,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       try {
         const [{ result }] = await chrome.scripting.executeScript({
           target: { tabId: lbTab.id },
+          world: 'MAIN',
           func: readStateOnlyFromTab,
         });
         sendResponse({ state: result || null });
@@ -126,6 +129,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         try {
           await chrome.scripting.executeScript({
             target: { tabId: lbTab.id },
+            world: 'MAIN',
             func: postToTab,
             args: [{ type: 'LYRIC_BLOOM_EXT_PLAY', videoId: msg.videoId }],
           });
@@ -142,6 +146,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         try {
           await chrome.scripting.executeScript({
             target: { tabId: lbTab.id },
+            world: 'MAIN',
             func: postToTab,
             args: [{ type: 'LYRIC_BLOOM_EXT_TOGGLE_PLAY' }],
           });
@@ -158,6 +163,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         try {
           await chrome.scripting.executeScript({
             target: { tabId: lbTab.id },
+            world: 'MAIN',
             func: postToTab,
             args: [{ type: 'LYRIC_BLOOM_EXT_SEEK', time: msg.time }],
           });
