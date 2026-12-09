@@ -945,7 +945,7 @@ export function App() {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
         setCoverflowOpen((v) => !v);
         return;
@@ -953,10 +953,7 @@ export function App() {
 
       if (studioOpen || connectedOpen || lyricsOpen || coverflowOpen) return;
 
-      if (e.key === 'q' || e.key === 'Q') {
-        e.preventDefault();
-        setCoverflowOpen(true);
-      } else if (e.code === 'Space') {
+      if (e.code === 'Space') {
         e.preventDefault();
         handleUserTogglePlay();
       } else if (e.code === 'ArrowLeft') {
