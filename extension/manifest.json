@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "Lyric Bloom — Global Song Switcher",
+  "version": "1.0.0",
+  "description": "Summon Lyric Bloom's 3D Coverflow Song Switcher from any browser tab with Ctrl+Shift+Up.",
+  "permissions": ["tabs", "scripting"],
+  "host_permissions": [
+    "https://lyric-bloom-sigma.vercel.app/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Lyric Bloom Song Switcher (Ctrl+Shift+Up)"
+  },
+  "commands": {
+    "toggle-coverflow": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Up",
+        "mac": "Command+Shift+Up"
+      },
+      "description": "Open 3D Coverflow Song Switcher on any tab"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://lyric-bloom-sigma.vercel.app/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": ["bridge.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -1079,6 +1079,27 @@ export function App() {
   const handlePlaySavedSongRef = useRef(handlePlaySavedSong);
   handlePlaySavedSongRef.current = handlePlaySavedSong;
 
+  const handleUserTogglePlayRef = useRef(handleUserTogglePlay);
+  handleUserTogglePlayRef.current = handleUserTogglePlay;
+
+  // Bridge listener for the optional Chrome/Edge Global Song Switcher extension
+  useEffect(() => {
+    const onExtMessage = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin || !e.data || typeof e.data !== 'object') return;
+      const msg = e.data as { type?: string; videoId?: string };
+      if (msg.type === 'LYRIC_BLOOM_EXT_TOGGLE_COVERFLOW') {
+        setCoverflowOpen((v) => !v);
+      } else if (msg.type === 'LYRIC_BLOOM_EXT_PLAY' && typeof msg.videoId === 'string') {
+        const song = coverflowSongsRef.current.find((s) => s.videoId === msg.videoId);
+        if (song) handlePlaySavedSongRef.current(song);
+      } else if (msg.type === 'LYRIC_BLOOM_EXT_TOGGLE_PLAY') {
+        handleUserTogglePlayRef.current();
+      }
+    };
+    window.addEventListener('message', onExtMessage);
+    return () => window.removeEventListener('message', onExtMessage);
+  }, []);
+
   onTrackEndedRef.current = () => {
     if (autoPlayMode !== 'off' && nextSong && !upNextDismissed) {
       handlePlaySavedSong(nextSong);
