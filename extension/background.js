@@ -9,7 +9,7 @@ async function findLyricBloomTab() {
   return tabs[0] || null;
 }
 
-function readLibraryFromTab() {
+function readLibraryAndStateFromTab() {
   try {
     const raw = localStorage.getItem('lyric-bloom:library:v1');
     const items = raw ? JSON.parse(raw) : [];
@@ -22,18 +22,19 @@ function readLibraryFromTab() {
       if (Boolean(a.isFavorite) !== Boolean(b.isFavorite)) return a.isFavorite ? -1 : 1;
       return (b.playedAt || 0) - (a.playedAt || 0);
     });
-    return valid;
+    const state = window.__lyricBloomState || null;
+    return { songs: valid, state };
   } catch {
-    return [];
+    return { songs: [], state: null };
   }
 }
 
-function postPlayToTab(videoId) {
-  window.postMessage({ type: 'LYRIC_BLOOM_EXT_PLAY', videoId }, window.location.origin);
+function readStateOnlyFromTab() {
+  return window.__lyricBloomState || null;
 }
 
-function postToggleCoverflowToTab() {
-  window.postMessage({ type: 'LYRIC_BLOOM_EXT_TOGGLE_COVERFLOW' }, window.location.origin);
+function postToTab(msg) {
+  window.postMessage(msg, window.location.origin);
 }
 
 async function summonSwitcher() {
@@ -44,7 +45,8 @@ async function summonSwitcher() {
     try {
       await chrome.scripting.executeScript({
         target: { tabId: lbTab.id },
-        func: postToggleCoverflowToTab,
+        func: postToTab,
+        args: [{ type: 'LYRIC_BLOOM_EXT_TOGGLE_COVERFLOW' }],
       });
     } catch {
       // ignore
@@ -59,7 +61,7 @@ async function summonSwitcher() {
         files: ['overlay.js'],
       });
     } catch {
-      // Restricted pages like chrome://newtab or chrome://extensions block script injection
+      // Restricted pages like chrome://newtab block script injection
     }
   }
 }
@@ -80,17 +82,39 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === 'EXT_FETCH_SONGS') {
     findLyricBloomTab().then(async (lbTab) => {
       if (!lbTab || !lbTab.id) {
-        sendResponse({ songs: [], error: 'NO_TAB' });
+        sendResponse({ songs: [], state: null, error: 'NO_TAB' });
         return;
       }
       try {
         const [{ result }] = await chrome.scripting.executeScript({
           target: { tabId: lbTab.id },
-          func: readLibraryFromTab,
+          func: readLibraryAndStateFromTab,
         });
-        sendResponse({ songs: Array.isArray(result) ? result : [] });
+        sendResponse({
+          songs: result && Array.isArray(result.songs) ? result.songs : [],
+          state: result ? result.state : null,
+        });
       } catch {
-        sendResponse({ songs: [], error: 'NO_BRIDGE' });
+        sendResponse({ songs: [], state: null, error: 'NO_BRIDGE' });
+      }
+    });
+    return true;
+  }
+
+  if (msg.type === 'EXT_GET_STATE') {
+    findLyricBloomTab().then(async (lbTab) => {
+      if (!lbTab || !lbTab.id) {
+        sendResponse({ state: null });
+        return;
+      }
+      try {
+        const [{ result }] = await chrome.scripting.executeScript({
+          target: { tabId: lbTab.id },
+          func: readStateOnlyFromTab,
+        });
+        sendResponse({ state: result || null });
+      } catch {
+        sendResponse({ state: null });
       }
     });
     return true;
@@ -102,8 +126,40 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         try {
           await chrome.scripting.executeScript({
             target: { tabId: lbTab.id },
-            func: postPlayToTab,
-            args: [msg.videoId],
+            func: postToTab,
+            args: [{ type: 'LYRIC_BLOOM_EXT_PLAY', videoId: msg.videoId }],
+          });
+        } catch {
+          // ignore
+        }
+      }
+    });
+  }
+
+  if (msg.type === 'EXT_TOGGLE_PLAY') {
+    findLyricBloomTab().then(async (lbTab) => {
+      if (lbTab && lbTab.id) {
+        try {
+          await chrome.scripting.executeScript({
+            target: { tabId: lbTab.id },
+            func: postToTab,
+            args: [{ type: 'LYRIC_BLOOM_EXT_TOGGLE_PLAY' }],
+          });
+        } catch {
+          // ignore
+        }
+      }
+    });
+  }
+
+  if (msg.type === 'EXT_SEEK' && typeof msg.time === 'number') {
+    findLyricBloomTab().then(async (lbTab) => {
+      if (lbTab && lbTab.id) {
+        try {
+          await chrome.scripting.executeScript({
+            target: { tabId: lbTab.id },
+            func: postToTab,
+            args: [{ type: 'LYRIC_BLOOM_EXT_SEEK', time: msg.time }],
           });
         } catch {
           // ignore

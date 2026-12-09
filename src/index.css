@@ -2719,10 +2719,14 @@ body,
   gap: 16px;
   width: min(88vw, 380px);
   padding: 10px 16px;
-  border-radius: 14px;
-  background: rgba(14, 16, 28, 0.78);
-  border: 1px solid rgba(247, 240, 230, 0.14);
-  backdrop-filter: blur(14px);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.06));
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
 }
 
 .coverflow-meta-text {
@@ -2782,4 +2786,125 @@ body,
   background: rgba(14, 16, 28, 0.85);
   border: 1px solid rgba(247, 240, 230, 0.14);
   color: var(--warm-white);
+}
+
+/* macOS Liquid Glass Player & Seek Dock inside Coverflow */
+.coverflow-player-dock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  width: min(92vw, 660px);
+  padding: 11px 16px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.06));
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow:
+    0 22px 48px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+}
+
+.coverflow-dock-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.coverflow-dock-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--warm-white);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.coverflow-dock-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: scale(1.05);
+}
+
+.coverflow-dock-btn.is-main {
+  width: 38px;
+  height: 38px;
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.36);
+}
+
+.coverflow-dock-now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 140px;
+  max-width: 210px;
+  flex: 0 1 190px;
+}
+
+.coverflow-dock-thumb {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.coverflow-dock-thumb-fallback {
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--warm-muted);
+}
+
+.coverflow-dock-track-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.coverflow-dock-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--warm-white);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.coverflow-dock-artist {
+  font-size: 0.7rem;
+  color: rgba(247, 240, 230, 0.65);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.coverflow-dock-seek {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 180px;
+  min-width: 160px;
+}
+
+.coverflow-dock-time {
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  color: rgba(247, 240, 230, 0.72);
+  min-width: 32px;
+  text-align: center;
+}
+
+.coverflow-seek-slider {
+  flex: 1;
+  height: 4px;
+  accent-color: #f9df9f;
+  cursor: pointer;
 }

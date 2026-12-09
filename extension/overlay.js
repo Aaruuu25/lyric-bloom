@@ -6,8 +6,16 @@
     return;
   }
 
+  const fmtTime = (sec) => {
+    if (!Number.isFinite(sec) || sec < 0) return '0:00';
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
+  };
+
   chrome.runtime.sendMessage({ type: 'EXT_FETCH_SONGS' }, (res) => {
     const songs = res && Array.isArray(res.songs) ? res.songs : [];
+    let liveState = (res && res.state) || null;
     const noTab = res && res.error === 'NO_TAB';
 
     const host = document.createElement('div');
@@ -17,48 +25,89 @@
 
     const style = document.createElement('style');
     style.textContent = `
-      * { box-sizing: border-box; margin: 0; padding: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; }
+      * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, sans-serif; }
       .backdrop {
         position: fixed; inset: 0;
         display: grid; place-items: center;
-        background: rgba(5, 6, 11, 0.62);
-        backdrop-filter: blur(12px);
+        background: rgba(8, 10, 18, 0.44);
+        backdrop-filter: blur(22px) saturate(160%);
+        -webkit-backdrop-filter: blur(22px) saturate(160%);
         animation: fadeIn 180ms ease-out;
       }
       @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
       .stage {
         display: flex; flex-direction: column; align-items: center; gap: 16px;
-        width: min(94vw, 820px); padding: 24px 16px;
+        width: min(94vw, 840px); padding: 24px 16px;
       }
       .fan {
-        position: relative; width: 100%; height: 240px;
+        position: relative; width: 100%; height: 235px;
         display: flex; align-items: center; justify-content: center;
         perspective: 1100px;
       }
       .card {
         position: absolute; width: 196px; height: 196px;
-        border-radius: 18px; overflow: hidden; padding: 0;
-        border: 1.5px solid rgba(247, 240, 230, 0.24);
-        background: #121528; cursor: pointer;
-        box-shadow: 0 22px 48px rgba(0, 0, 0, 0.68);
+        border-radius: 20px; overflow: hidden; padding: 0;
+        border: 1.5px solid rgba(255, 255, 255, 0.28);
+        background: rgba(20, 22, 36, 0.72); cursor: pointer;
+        box-shadow: 0 22px 48px rgba(0, 0, 0, 0.58);
         transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease, border-color 220ms ease;
       }
       .card.is-center {
-        border-color: rgba(249, 223, 159, 0.85);
-        box-shadow: 0 26px 56px rgba(0, 0, 0, 0.78), 0 0 32px rgba(249, 223, 159, 0.28);
+        border-color: rgba(255, 255, 255, 0.72);
+        box-shadow: 0 28px 60px rgba(0, 0, 0, 0.68), 0 0 34px rgba(249, 223, 159, 0.24);
       }
       .card img { width: 100%; height: 100%; object-fit: cover; display: block; }
       .meta {
-        width: min(88vw, 380px); padding: 11px 16px; border-radius: 14px;
-        background: rgba(14, 16, 28, 0.84); border: 1px solid rgba(247, 240, 230, 0.16);
+        width: min(88vw, 380px); padding: 10px 16px; border-radius: 16px;
+        background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.06));
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        box-shadow: 0 18px 40px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.3);
+        backdrop-filter: blur(28px) saturate(180%);
+        -webkit-backdrop-filter: blur(28px) saturate(180%);
         color: #f7f0e6; text-align: center;
       }
       .title { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .artist { font-size: 12.5px; color: rgba(247, 240, 230, 0.64); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .hint { font-size: 12px; color: rgba(247, 240, 230, 0.6); text-align: center; }
+      .artist { font-size: 12.5px; color: rgba(247, 240, 230, 0.68); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .dock {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+        width: min(92vw, 660px); padding: 11px 16px; border-radius: 20px;
+        background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.06));
+        border: 1px solid rgba(255, 255, 255, 0.26);
+        box-shadow: 0 22px 48px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.32);
+        backdrop-filter: blur(28px) saturate(185%);
+        -webkit-backdrop-filter: blur(28px) saturate(185%);
+        color: #f7f0e6;
+      }
+      .dock-ctrls { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+      .dock-btn {
+        width: 34px; height: 34px; border-radius: 50%;
+        border: 1px solid rgba(255,255,255,0.18);
+        background: rgba(255,255,255,0.09); color: #f7f0e6;
+        display: grid; place-items: center; cursor: pointer; font-size: 13px;
+        transition: background 150ms ease, transform 150ms ease;
+      }
+      .dock-btn:hover { background: rgba(255,255,255,0.22); transform: scale(1.05); }
+      .dock-btn.is-main {
+        width: 38px; height: 38px; font-size: 14px;
+        background: rgba(255,255,255,0.22); border-color: rgba(255,255,255,0.38);
+      }
+      .dock-now { display: flex; align-items: center; gap: 10px; min-width: 130px; max-width: 200px; flex: 0 1 180px; }
+      .dock-thumb {
+        width: 34px; height: 34px; border-radius: 9px; object-fit: cover; flex-shrink: 0;
+        border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.08);
+      }
+      .dock-meta { display: flex; flex-direction: column; min-width: 0; }
+      .dock-title { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .dock-artist { font-size: 11px; color: rgba(247,240,230,0.65); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .dock-seek { display: flex; align-items: center; gap: 8px; flex: 1 1 180px; min-width: 160px; }
+      .dock-time { font-size: 11px; font-variant-numeric: tabular-nums; color: rgba(247,240,230,0.74); min-width: 32px; text-align: center; }
+      .dock-slider { flex: 1; height: 4px; accent-color: #f9df9f; cursor: pointer; }
+      .hint { font-size: 12px; color: rgba(247, 240, 230, 0.62); text-align: center; }
       .empty {
-        padding: 24px 28px; border-radius: 16px;
-        background: rgba(14, 16, 28, 0.9); border: 1px solid rgba(247, 240, 230, 0.18);
+        padding: 24px 28px; border-radius: 18px;
+        background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.06));
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        backdrop-filter: blur(28px) saturate(180%);
         color: #f7f0e6; text-align: center; font-size: 14px; line-height: 1.5;
       }
     `;
@@ -68,7 +117,9 @@
     const stage = document.createElement('div');
     stage.className = 'stage';
 
+    let pollId = 0;
     const close = () => {
+      if (pollId) clearInterval(pollId);
       window.removeEventListener('keydown', onKey, true);
       host.remove();
     };
@@ -107,17 +158,96 @@
     artistEl.className = 'artist';
     metaBox.append(titleEl, artistEl);
 
+    // macOS Liquid Glass Player & Seek Dock
+    const dock = document.createElement('div');
+    dock.className = 'dock';
+    const ctrls = document.createElement('div');
+    ctrls.className = 'dock-ctrls';
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.className = 'dock-btn';
+    prevBtn.textContent = '⏮';
+    const playBtn = document.createElement('button');
+    playBtn.type = 'button';
+    playBtn.className = 'dock-btn is-main';
+    playBtn.textContent = '▶';
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'dock-btn';
+    nextBtn.textContent = '⏭';
+    ctrls.append(prevBtn, playBtn, nextBtn);
+
+    const dockNow = document.createElement('div');
+    dockNow.className = 'dock-now';
+    const dockThumb = document.createElement('img');
+    dockThumb.className = 'dock-thumb';
+    const dockMeta = document.createElement('div');
+    dockMeta.className = 'dock-meta';
+    const dockTitle = document.createElement('div');
+    dockTitle.className = 'dock-title';
+    const dockArtist = document.createElement('div');
+    dockArtist.className = 'dock-artist';
+    dockMeta.append(dockTitle, dockArtist);
+    dockNow.append(dockThumb, dockMeta);
+
+    const dockSeek = document.createElement('div');
+    dockSeek.className = 'dock-seek';
+    const curEl = document.createElement('span');
+    curEl.className = 'dock-time';
+    curEl.textContent = '0:00';
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.className = 'dock-slider';
+    slider.min = '0';
+    slider.max = '100';
+    slider.step = '0.5';
+    slider.value = '0';
+    const durEl = document.createElement('span');
+    durEl.className = 'dock-time';
+    durEl.textContent = '0:00';
+    dockSeek.append(curEl, slider, durEl);
+
+    dock.append(ctrls, dockNow, dockSeek);
+
     const hint = document.createElement('div');
     hint.className = 'hint';
-    hint.textContent = 'Scroll or ← → • Enter / click center to play • Esc to close';
+    hint.textContent = 'Scroll or ← → • Space play/pause • Enter to switch • Esc to close';
 
-    stage.append(fan, metaBox, hint);
+    stage.append(fan, metaBox, dock, hint);
     backdrop.appendChild(stage);
     shadow.append(style, backdrop);
     document.documentElement.appendChild(host);
 
     let focusIdx = 0;
+    if (liveState && liveState.activeVideoId) {
+      const idx = songs.findIndex((s) => s.videoId === liveState.activeVideoId);
+      if (idx >= 0) focusIdx = idx;
+    }
     let wheelAccum = 0;
+    let isScrubbing = false;
+
+    const syncDock = () => {
+      if (!liveState) return;
+      playBtn.textContent = liveState.isPlaying ? '❚❚' : '▶';
+      const meta = liveState.meta || {};
+      dockTitle.textContent = meta.title || 'Petal & Verse';
+      dockArtist.textContent = meta.artist || '';
+      if (meta.coverUrl && /^https?:\/\//i.test(meta.coverUrl)) {
+        dockThumb.style.display = 'block';
+        if (dockThumb.src !== meta.coverUrl) dockThumb.src = meta.coverUrl;
+      } else {
+        dockThumb.style.display = 'none';
+      }
+      const dur = Number(liveState.duration) || 0;
+      const cur = Number(liveState.currentTime) || 0;
+      durEl.textContent = fmtTime(dur);
+      if (!isScrubbing) {
+        curEl.textContent = fmtTime(cur);
+        slider.max = String(dur > 0 ? dur : 100);
+        slider.value = String(dur > 0 ? Math.min(cur, dur) : 0);
+        slider.disabled = dur <= 0;
+      }
+    };
 
     const render = () => {
       fan.textContent = '';
@@ -158,6 +288,41 @@
       artistEl.textContent = (current.meta && current.meta.artist) || '';
     };
 
+    const stepTrack = (dir) => {
+      const next = (focusIdx + dir + songs.length) % songs.length;
+      focusIdx = next;
+      render();
+      chrome.runtime.sendMessage({ type: 'EXT_PLAY_SONG', videoId: songs[next].videoId });
+    };
+
+    prevBtn.onclick = () => stepTrack(-1);
+    nextBtn.onclick = () => stepTrack(1);
+    playBtn.onclick = () => {
+      chrome.runtime.sendMessage({ type: 'EXT_TOGGLE_PLAY' });
+      if (liveState) {
+        liveState.isPlaying = !liveState.isPlaying;
+        syncDock();
+      }
+    };
+    slider.oninput = () => {
+      isScrubbing = true;
+      curEl.textContent = fmtTime(Number(slider.value));
+    };
+    slider.onchange = () => {
+      const t = Number(slider.value);
+      isScrubbing = false;
+      chrome.runtime.sendMessage({ type: 'EXT_SEEK', time: t });
+    };
+
+    pollId = setInterval(() => {
+      chrome.runtime.sendMessage({ type: 'EXT_GET_STATE' }, (r) => {
+        if (r && r.state) {
+          liveState = r.state;
+          syncDock();
+        }
+      });
+    }, 450);
+
     const onWheel = (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -183,6 +348,9 @@
         e.preventDefault();
         focusIdx = Math.max(0, focusIdx - 1);
         render();
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        playBtn.click();
       } else if (e.key === 'Enter' && songs[focusIdx]) {
         e.preventDefault();
         chrome.runtime.sendMessage({ type: 'EXT_PLAY_SONG', videoId: songs[focusIdx].videoId });
@@ -193,5 +361,6 @@
     backdrop.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('keydown', onKey, true);
     render();
+    syncDock();
   });
 })();

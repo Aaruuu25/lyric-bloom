@@ -1080,11 +1080,25 @@ export function App() {
   const handleUserTogglePlayRef = useRef(handleUserTogglePlay);
   handleUserTogglePlayRef.current = handleUserTogglePlay;
 
+  const handleUserSeekRef = useRef(handleUserSeek);
+  handleUserSeekRef.current = handleUserSeek;
+
+  // Expose lightweight playback snapshot for the Chrome/Edge extension overlay
+  useEffect(() => {
+    (window as unknown as { __lyricBloomState?: unknown }).__lyricBloomState = {
+      isPlaying,
+      currentTime,
+      duration,
+      activeVideoId,
+      meta,
+    };
+  }, [isPlaying, currentTime, duration, activeVideoId, meta]);
+
   // Bridge listener for the optional Chrome/Edge Global Song Switcher extension
   useEffect(() => {
     const onExtMessage = (e: MessageEvent) => {
       if (e.origin !== window.location.origin || !e.data || typeof e.data !== 'object') return;
-      const msg = e.data as { type?: string; videoId?: string };
+      const msg = e.data as { type?: string; videoId?: string; time?: number };
       if (msg.type === 'LYRIC_BLOOM_EXT_TOGGLE_COVERFLOW') {
         setCoverflowOpen((v) => !v);
       } else if (msg.type === 'LYRIC_BLOOM_EXT_PLAY' && typeof msg.videoId === 'string') {
@@ -1092,6 +1106,8 @@ export function App() {
         if (song) handlePlaySavedSongRef.current(song);
       } else if (msg.type === 'LYRIC_BLOOM_EXT_TOGGLE_PLAY') {
         handleUserTogglePlayRef.current();
+      } else if (msg.type === 'LYRIC_BLOOM_EXT_SEEK' && typeof msg.time === 'number') {
+        handleUserSeekRef.current(msg.time);
       }
     };
     window.addEventListener('message', onExtMessage);
@@ -1577,6 +1593,12 @@ export function App() {
             isOpen={coverflowOpen}
             songs={coverflowSongs}
             activeVideoId={activeVideoId}
+            activeMeta={meta}
+            isPlaying={isPlaying}
+            currentTime={currentTime}
+            duration={duration}
+            onTogglePlay={handleUserTogglePlay}
+            onSeek={handleUserSeek}
             onSelectSong={handlePlaySavedSong}
             onToggleFavorite={handleToggleSavedFavorite}
             onOpenSearch={() => openStudio('youtube')}
