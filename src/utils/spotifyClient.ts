@@ -284,7 +284,21 @@ async function spotifyApiGet<T>(path: string): Promise<T> {
     throw new Error('Spotify session expired — please reconnect.');
   }
   if (!resp.ok) {
-    throw new Error(`Spotify returned HTTP ${resp.status}`);
+    let detail = '';
+    try {
+      const errBody = (await resp.json()) as { error?: { message?: string } };
+      detail = errBody?.error?.message ?? '';
+    } catch {
+      // ignore
+    }
+    if (resp.status === 403) {
+      throw new Error(
+        detail
+          ? `Spotify 403: ${detail}. Add your Spotify email under User Management in developer.spotify.com/dashboard.`
+          : 'Spotify 403: Add your Spotify email under Settings → User Management in developer.spotify.com/dashboard.'
+      );
+    }
+    throw new Error(detail ? `Spotify ${resp.status}: ${detail}` : `Spotify returned HTTP ${resp.status}`);
   }
   return (await resp.json()) as T;
 }
