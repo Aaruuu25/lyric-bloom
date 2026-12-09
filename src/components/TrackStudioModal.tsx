@@ -31,19 +31,8 @@ import {
   importLibraryJson,
   type SavedSong,
 } from '../utils/songLibrary';
-import {
-  disconnectSpotify,
-  getSpotifyClientId,
-  getSpotifyLikedTracks,
-  getSpotifyRecentTracks,
-  getSpotifyRedirectUri,
-  isSpotifyConnected,
-  searchSpotifyTracks,
-  type SpotifyTrackItem,
-  startSpotifyLogin,
-} from '../utils/spotifyClient';
 
-export type StudioTab = 'youtube' | 'spotify' | 'library' | 'files' | 'tap';
+export type StudioTab = 'youtube' | 'library' | 'files' | 'tap';
 
 interface TrackStudioModalProps {
   isOpen: boolean;
@@ -72,11 +61,6 @@ interface TrackStudioModalProps {
     lrcText: string,
     lines: LyricLine[],
     fallbackQueue?: YouTubeSearchResult[]
-  ) => void;
-  onSelectSpotify: (
-    track: SpotifyTrackItem,
-    lrcText: string,
-    lines: LyricLine[]
   ) => void;
   onUpdateYouTubeLyrics: (
     videoId: string,
@@ -117,7 +101,6 @@ export function TrackStudioModal({
   onUpdateMeta,
   onUploadAudio,
   onSelectYouTube,
-  onSelectSpotify,
   onUpdateYouTubeLyrics,
   onApplyLrc,
   onPlayFromStart,
@@ -143,17 +126,6 @@ export function TrackStudioModal({
   const [selectedCollection, setSelectedCollection] = useState<string>('All');
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
 
-  // Spotify state
-  const [spotifyClientIdInput, setSpotifyClientIdInput] = useState(() => getSpotifyClientId());
-  const [spotifyConnected, setSpotifyConnected] = useState(() => isSpotifyConnected());
-  const [spotifyCopiedUri, setSpotifyCopiedUri] = useState(false);
-  const [spotifyQuery, setSpotifyQuery] = useState('');
-  const [spotifyFeed, setSpotifyFeed] = useState<'search' | 'liked' | 'recent'>('liked');
-  const [spotifyResults, setSpotifyResults] = useState<SpotifyTrackItem[]>([]);
-  const [spotifyLoading, setSpotifyLoading] = useState(false);
-  const [spotifyError, setSpotifyError] = useState<string | null>(null);
-  const [loadingSpotifyId, setLoadingSpotifyId] = useState<string | null>(null);
-
   // Tap-along state
   const [plainLyrics, setPlainLyrics] = useState(
     'Midnight settles on the quiet glass\nA single breath before the shadows pass\nBeneath the silver weight of sleeping trees\nEvery petal waits to hear your name'
@@ -169,71 +141,8 @@ export function TrackStudioModal({
       setDraftArtist(meta.artist);
       setDraftCover(meta.coverUrl);
       setDraftLrc(lrcText);
-      setSpotifyConnected(isSpotifyConnected());
     }
   }, [isOpen, initialTab, meta, lrcText]);
-
-  const loadSpotifyFeed = async (feed: 'liked' | 'recent') => {
-    setSpotifyFeed(feed);
-    setSpotifyLoading(true);
-    setSpotifyError(null);
-    try {
-      const items =
-        feed === 'liked' ? await getSpotifyLikedTracks() : await getSpotifyRecentTracks();
-      setSpotifyResults(items);
-    } catch (err) {
-      setSpotifyError(err instanceof Error ? err.message : 'Could not load Spotify tracks.');
-      setSpotifyConnected(isSpotifyConnected());
-    } finally {
-      setSpotifyLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (isOpen && tab === 'spotify' && spotifyConnected && spotifyResults.length === 0 && spotifyFeed !== 'search') {
-      loadSpotifyFeed(spotifyFeed);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, tab, spotifyConnected]);
-
-  const handleSpotifySearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!spotifyQuery.trim()) return;
-    setSpotifyFeed('search');
-    setSpotifyLoading(true);
-    setSpotifyError(null);
-    try {
-      const items = await searchSpotifyTracks(spotifyQuery);
-      setSpotifyResults(items);
-      if (items.length === 0) setSpotifyError('No matching tracks found on Spotify.');
-    } catch (err) {
-      setSpotifyError(err instanceof Error ? err.message : 'Spotify search failed.');
-      setSpotifyConnected(isSpotifyConnected());
-    } finally {
-      setSpotifyLoading(false);
-    }
-  };
-
-  const handlePickSpotifyTrack = async (track: SpotifyTrackItem) => {
-    setLoadingSpotifyId(track.id);
-    try {
-      const matches = await searchSyncedLyrics(track.name, track.artist, track.durationSec);
-      const synced = matches.find((m) => Boolean(m.syncedLyrics));
-      const bestLrc = synced?.syncedLyrics
-        ? synced.syncedLyrics
-        : matches[0]?.plainLyrics
-          ? autoTimePlainLyrics(matches[0].plainLyrics, track.durationSec)
-          : '';
-      const parsed = bestLrc ? parseLrc(bestLrc, track.durationSec).lines : [];
-      onSelectSpotify(track, bestLrc, parsed);
-      onClose();
-    } catch {
-      onSelectSpotify(track, '', []);
-      onClose();
-    } finally {
-      setLoadingSpotifyId(null);
-    }
-  };
 
   const plainLines = useMemo(
     () =>
@@ -545,18 +454,6 @@ export function TrackStudioModal({
           <button
             type="button"
             role="tab"
-            aria-selected={tab === 'spotify'}
-            className={`studio-tab studio-tab-spotify ${tab === 'spotify' ? 'is-active' : ''}`}
-            onClick={() => setTab('spotify')}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M12 1.5C6.2 1.5 1.5 6.2 1.5 12S6.2 22.5 12 22.5 22.5 17.8 22.5 12 17.8 1.5 12 1.5zm4.8 15.1c-.2.3-.6.4-.9.2-2.5-1.5-5.6-1.9-9.3-1-.4.1-.7-.2-.8-.5-.1-.4.2-.7.5-.8 4.1-.9 7.5-.5 10.3 1.2.3.2.4.6.2.9zm1.3-2.9c-.2.4-.7.5-1.1.3-2.9-1.8-7.2-2.3-10.6-1.2-.4.1-.9-.1-1-.5-.1-.4.1-.9.5-1 3.9-1.2 8.7-.6 12 1.4.4.2.5.7.2 1zm.1-3c-3.4-2-9.1-2.2-12.4-1.2-.5.2-1.1-.1-1.2-.7-.2-.5.1-1.1.7-1.2 3.8-1.1 10-.9 14 1.4.5.3.6.9.4 1.4-.3.5-.9.6-1.5.3z" />
-            </svg>
-            <span>Spotify</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
             aria-selected={tab === 'library'}
             className={`studio-tab ${tab === 'library' ? 'is-active' : ''}`}
             onClick={() => setTab('library')}
@@ -695,170 +592,6 @@ export function TrackStudioModal({
                 </button>
               </div>
             </div>
-          </div>
-        ) : tab === 'spotify' ? (
-          <div className="studio-body">
-            {!spotifyConnected ? (
-              <div className="spotify-hero-card">
-                <div className="spotify-hero-head">
-                  <div className="spotify-badge-icon" aria-hidden="true">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M12 1.5C6.2 1.5 1.5 6.2 1.5 12S6.2 22.5 12 22.5 22.5 17.8 22.5 12 17.8 1.5 12 1.5zm4.8 15.1c-.2.3-.6.4-.9.2-2.5-1.5-5.6-1.9-9.3-1-.4.1-.7-.2-.8-.5-.1-.4.2-.7.5-.8 4.1-.9 7.5-.5 10.3 1.2.3.2.4.6.2.9zm1.3-2.9c-.2.4-.7.5-1.1.3-2.9-1.8-7.2-2.3-10.6-1.2-.4.1-.9-.1-1-.5-.1-.4.1-.9.5-1 3.9-1.2 8.7-.6 12 1.4.4.2.5.7.2 1zm.1-3c-3.4-2-9.1-2.2-12.4-1.2-.5.2-1.1-.1-1.2-.7-.2-.5.1-1.1.7-1.2 3.8-1.1 10-.9 14 1.4.5.3.6.9.4 1.4-.3.5-.9.6-1.5.3z" />
-                    </svg>
-                  </div>
-                  <div>
-                    <h3 className="spotify-hero-title">Listen with Spotify</h3>
-                    <p className="spotify-hero-sub">
-                      Stream your Liked Songs, Recently Played &amp; catalog with blooming lyrics.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="spotify-input-group">
-                  <label htmlFor="spotify-client-id">Spotify Client ID</label>
-                  <div className="spotify-connect-row">
-                    <input
-                      id="spotify-client-id"
-                      type="text"
-                      value={spotifyClientIdInput}
-                      onChange={(e) => setSpotifyClientIdInput(e.target.value)}
-                      placeholder="Paste Client ID from Spotify Developer Dashboard…"
-                    />
-                    <button
-                      type="button"
-                      className="spotify-connect-btn"
-                      onClick={() => {
-                        setSpotifyError(null);
-                        startSpotifyLogin(spotifyClientIdInput).catch((err) => {
-                          setSpotifyError(
-                            err instanceof Error ? err.message : 'Could not start Spotify login.'
-                          );
-                        });
-                      }}
-                    >
-                      Connect
-                    </button>
-                  </div>
-                </div>
-
-                {spotifyError && <p className="yt-error">{spotifyError}</p>}
-
-                <div className="spotify-uri-bar">
-                  <span className="spotify-uri-label">Redirect URI</span>
-                  <span className="spotify-uri-val" title={getSpotifyRedirectUri()}>
-                    {getSpotifyRedirectUri()}
-                  </span>
-                  <button
-                    type="button"
-                    className="spotify-uri-copy"
-                    onClick={() => {
-                      navigator.clipboard?.writeText(getSpotifyRedirectUri()).catch(() => {});
-                      setSpotifyCopiedUri(true);
-                      window.setTimeout(() => setSpotifyCopiedUri(false), 1800);
-                    }}
-                  >
-                    {spotifyCopiedUri ? <Check size={12} /> : null}
-                    <span>{spotifyCopiedUri ? 'Copied' : 'Copy'}</span>
-                  </button>
-                </div>
-
-                <p className="spotify-footnote">
-                  Premium plays natively via Spotify Web Playback SDK; Free accounts auto-play synced audio.
-                </p>
-              </div>
-            ) : (
-              <>
-                <form className="yt-search-form" onSubmit={handleSpotifySearch}>
-                  <div className="yt-search-input-wrap spotify-search-wrap">
-                    <Search size={16} className="yt-search-icon" />
-                    <input
-                      type="text"
-                      value={spotifyQuery}
-                      onChange={(e) => setSpotifyQuery(e.target.value)}
-                      placeholder="Search any song or artist on Spotify…"
-                      aria-label="Search Spotify"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="spotify-connect-btn"
-                    disabled={spotifyLoading || !spotifyQuery.trim()}
-                  >
-                    {spotifyLoading ? <Loader2 size={15} className="spin" /> : 'Search'}
-                  </button>
-                </form>
-
-                <div className="spotify-status-bar">
-                  <div className="spotify-status-pill">
-                    <span className="spotify-dot" aria-hidden="true" />
-                    <span>Spotify</span>
-                  </div>
-                  <div className="spotify-feed-pills">
-                    <button
-                      type="button"
-                      className={`spotify-pill ${spotifyFeed === 'liked' ? 'is-active' : ''}`}
-                      onClick={() => loadSpotifyFeed('liked')}
-                    >
-                      Liked Songs
-                    </button>
-                    <button
-                      type="button"
-                      className={`spotify-pill ${spotifyFeed === 'recent' ? 'is-active' : ''}`}
-                      onClick={() => loadSpotifyFeed('recent')}
-                    >
-                      Recently Played
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    className="spotify-disconnect-btn"
-                    onClick={() => {
-                      disconnectSpotify();
-                      setSpotifyConnected(false);
-                      setSpotifyResults([]);
-                    }}
-                  >
-                    Disconnect
-                  </button>
-                </div>
-
-                {spotifyError && <p className="yt-error">{spotifyError}</p>}
-
-                <div className="yt-results">
-                  {spotifyResults.map((track) => {
-                    const isLoading = loadingSpotifyId === track.id;
-                    return (
-                      <button
-                        key={track.id}
-                        type="button"
-                        className="yt-card spotify-track-card"
-                        onClick={() => handlePickSpotifyTrack(track)}
-                        disabled={Boolean(loadingSpotifyId)}
-                      >
-                        <div className="spotify-thumb-wrap">
-                          {track.coverUrl ? (
-                            <img src={track.coverUrl} alt="" loading="lazy" />
-                          ) : (
-                            <Music size={18} />
-                          )}
-                        </div>
-                        <div className="yt-card-info">
-                          <div className="yt-card-title">{track.name}</div>
-                          <div className="yt-card-channel">
-                            {track.artist}
-                            {track.album ? ` • ${track.album}` : ''}
-                          </div>
-                        </div>
-                        <span className="spotify-track-dur">{track.durationText}</span>
-                        <div className="yt-card-action spotify-play-action">
-                          {isLoading ? <Loader2 size={16} className="spin" /> : <Play size={16} />}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            )}
           </div>
         ) : tab === 'library' ? (
           <div className="studio-body">
