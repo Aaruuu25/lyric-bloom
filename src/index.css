@@ -97,7 +97,7 @@ body,
   pointer-events: none;
 }
 
-/* Swipeable Stage Slides: Luminous Portal Wipe (Mirror <-> Flowers <-> Meteor Shower) */
+/* Swipeable Stage Slides: Spring-Momentum Parallax (Mirror <-> Flowers <-> Meteor Shower) */
 .stage-slides-viewport {
   position: absolute;
   inset: 0;
@@ -109,16 +109,7 @@ body,
 .stage-slide {
   position: absolute;
   inset: 0;
-  will-change: clip-path, transform, opacity;
-  transition:
-    clip-path 600ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 600ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 520ms ease;
-}
-
-.stage-slide.is-dragging,
-.reduced-motion .stage-slide {
-  transition: none;
+  will-change: transform, opacity;
 }
 
 .stage-portal-rim {
@@ -127,14 +118,6 @@ body,
   z-index: 15;
   pointer-events: none;
   mix-blend-mode: screen;
-  transition:
-    opacity 460ms ease,
-    background 600ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.stage-portal-rim.is-dragging,
-.reduced-motion .stage-portal-rim {
-  transition: none;
 }
 
 .stage-slide-dots {

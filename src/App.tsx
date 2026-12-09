@@ -91,16 +91,21 @@ export function App() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [pureGarden, setPureGarden] = useState(false);
   const [activeSlide, setActiveSlide] = useState<0 | 1 | 2>(1);
-  const [targetSlide, setTargetSlide] = useState<0 | 1 | 2 | null>(null);
-  const [revealOriginX, setRevealOriginX] = useState<0 | 100>(100);
-  const [revealProgress, setRevealProgress] = useState(0);
-  const mirrorMode = activeSlide === 0 || targetSlide === 0;
-  const displayedDotSlide = targetSlide !== null ? targetSlide : activeSlide;
+  const [slidePos, setSlidePos] = useState<number>(1);
+  const mirrorMode = activeSlide === 0;
+  const displayedDotSlide = activeSlide;
   const [mountMirrorSlide, setMountMirrorSlide] = useState(false);
   const [isDraggingSlide, setIsDraggingSlide] = useState(false);
   const activeSlideRef = useRef(activeSlide);
   activeSlideRef.current = activeSlide;
-  const portalTimerRef = useRef<number | null>(null);
+  const springRef = useRef({
+    pos: 1,
+    vel: 0,
+    target: 1,
+    rafId: 0,
+    lastTs: 0,
+    dragging: false,
+  });
   const didDragSlideRef = useRef(false);
   const [sleepEndAt, setSleepEndAt] = useState<number | null>(null);
   const [sleepMinutesLeft, setSleepMinutesLeft] = useState<number | null>(null);
@@ -284,69 +289,90 @@ export function App() {
     };
   }, [isAdminRoute, studioOpen, connectedOpen, lyricsOpen, setVolume]);
 
-  // Keep MirrorStage mounted while active or during portal transition, unmount after closing
+  // Keep MirrorStage mounted while active or visible during spring slide, unmount after settling away
   useEffect(() => {
-    if (mirrorMode) {
+    if (mirrorMode || slidePos < 0.98) {
       setMountMirrorSlide(true);
       return;
     }
-    if (isDraggingSlide || targetSlide !== null) return;
+    if (isDraggingSlide) return;
     const timer = window.setTimeout(() => {
-      setMountMirrorSlide(false);
-    }, 450);
+      if (springRef.current.pos >= 0.98 && activeSlideRef.current !== 0) {
+        setMountMirrorSlide(false);
+      }
+    }, 320);
     return () => window.clearTimeout(timer);
-  }, [mirrorMode, isDraggingSlide, targetSlide]);
+  }, [mirrorMode, slidePos, isDraggingSlide]);
 
-  const transitionToSlide = useCallback(
-    (nextSlide: 0 | 1 | 2, fromProgress = 0) => {
-      if (portalTimerRef.current !== null) {
-        window.clearTimeout(portalTimerRef.current);
-        portalTimerRef.current = null;
-      }
-      const current = activeSlideRef.current;
-      if (nextSlide === current && fromProgress === 0) {
-        setTargetSlide(null);
-        setRevealProgress(0);
+  const runSpringLoop = useCallback(() => {
+    const sp = springRef.current;
+    if (sp.rafId) window.cancelAnimationFrame(sp.rafId);
+    sp.lastTs = performance.now();
+
+    const step = (now: number) => {
+      if (sp.dragging) {
+        sp.rafId = 0;
         return;
       }
-      if (reducedMotion) {
-        setTargetSlide(null);
-        setRevealProgress(0);
-        setActiveSlide(nextSlide);
+      const dt = Math.min(0.032, Math.max(0.001, (now - sp.lastTs) / 1000));
+      sp.lastTs = now;
+
+      // Critically damped spring (stiffness 190, damping 27.5) for ultra-silky fluid glide
+      const stiffness = 190;
+      const damping = 27.5;
+      const force = (sp.target - sp.pos) * stiffness;
+      const acc = force - sp.vel * damping;
+      sp.vel += acc * dt;
+      sp.pos += sp.vel * dt;
+
+      if (Math.abs(sp.target - sp.pos) < 0.0008 && Math.abs(sp.vel) < 0.002) {
+        sp.pos = sp.target;
+        sp.vel = 0;
+        sp.rafId = 0;
+        setSlidePos(sp.target);
         return;
       }
-      if (nextSlide === 0) setMountMirrorSlide(true);
-      setRevealOriginX(nextSlide > current ? 100 : 0);
-      setTargetSlide(nextSlide);
-      setRevealProgress(fromProgress);
-      window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => {
-          setRevealProgress(1);
-        });
-      });
-      portalTimerRef.current = window.setTimeout(() => {
-        setActiveSlide(nextSlide);
-        setTargetSlide(null);
-        setRevealProgress(0);
-        portalTimerRef.current = null;
-      }, 620);
-    },
-    [reducedMotion]
-  );
 
-  const cancelPortalTransition = useCallback(() => {
-    if (portalTimerRef.current !== null) {
-      window.clearTimeout(portalTimerRef.current);
-      portalTimerRef.current = null;
-    }
-    setRevealProgress(0);
-    portalTimerRef.current = window.setTimeout(() => {
-      setTargetSlide(null);
-      portalTimerRef.current = null;
-    }, 480);
+      setSlidePos(sp.pos);
+      sp.rafId = window.requestAnimationFrame(step);
+    };
+
+    sp.rafId = window.requestAnimationFrame(step);
   }, []);
 
-  // Horizontal swipe/drag to open Luminous Portal between Mirror (0), Flowers (1), and Meteors (2)
+  const transitionToSlide = useCallback(
+    (nextSlide: 0 | 1 | 2, initialVelSlidesPerSec = 0) => {
+      if (nextSlide === 0) setMountMirrorSlide(true);
+      setActiveSlide(nextSlide);
+      const sp = springRef.current;
+      sp.target = nextSlide;
+      sp.dragging = false;
+      if (reducedMotion) {
+        if (sp.rafId) window.cancelAnimationFrame(sp.rafId);
+        sp.rafId = 0;
+        sp.pos = nextSlide;
+        sp.vel = 0;
+        setSlidePos(nextSlide);
+        return;
+      }
+      if (initialVelSlidesPerSec !== 0) {
+        sp.vel = Math.max(-4.5, Math.min(4.5, initialVelSlidesPerSec));
+      }
+      runSpringLoop();
+    },
+    [reducedMotion, runSpringLoop]
+  );
+
+  // Cleanup spring RAF on unmount
+  useEffect(() => {
+    return () => {
+      if (springRef.current.rafId) {
+        window.cancelAnimationFrame(springRef.current.rafId);
+      }
+    };
+  }, []);
+
+  // Horizontal swipe/drag with spring-momentum physics between Mirror (0), Flowers (1), and Meteors (2)
   useEffect(() => {
     const stageEl = stageRef.current;
     if (!stageEl || isAdminRoute) return;
@@ -355,12 +381,12 @@ export function App() {
       pointerId: number;
       startX: number;
       startY: number;
-      startAt: number;
+      startPos: number;
+      lastX: number;
+      lastTime: number;
+      velSlidesPerSec: number;
       active: boolean;
       cancelled: boolean;
-      progress: number;
-      nextSlide: 0 | 1 | 2 | null;
-      dx: number;
     } | null = null;
 
     const onPointerDown = (e: PointerEvent) => {
@@ -376,21 +402,23 @@ export function App() {
         return;
       }
 
-      if (portalTimerRef.current !== null) {
-        window.clearTimeout(portalTimerRef.current);
-        portalTimerRef.current = null;
+      const sp = springRef.current;
+      if (sp.rafId) {
+        window.cancelAnimationFrame(sp.rafId);
+        sp.rafId = 0;
       }
 
+      const now = performance.now();
       swipe = {
         pointerId: e.pointerId,
         startX: e.clientX,
         startY: e.clientY,
-        startAt: performance.now(),
+        startPos: sp.pos,
+        lastX: e.clientX,
+        lastTime: now,
+        velSlidesPerSec: 0,
         active: false,
         cancelled: false,
-        progress: 0,
-        nextSlide: null,
-        dx: 0,
       };
     };
 
@@ -407,48 +435,40 @@ export function App() {
         }
         swipe.active = true;
         didDragSlideRef.current = true;
+        springRef.current.dragging = true;
         setIsDraggingSlide(true);
       }
 
       const vw = stageEl.clientWidth || window.innerWidth || 1;
-      const slide = activeSlideRef.current;
-      let nextSlide: 0 | 1 | 2 | null = null;
-      let progress = 0;
+      const rawPos = swipe.startPos - dx / vw;
+      // Gentle rubber-band resistance past edges 0 and 2
+      let clampedPos = rawPos;
+      if (rawPos < 0) clampedPos = rawPos * 0.25;
+      else if (rawPos > 2) clampedPos = 2 + (rawPos - 2) * 0.25;
 
-      if (dx < 0 && slide < 2) {
-        nextSlide = (slide + 1) as 0 | 1 | 2;
-        progress = Math.min(1, Math.abs(dx) / (vw * 0.72));
-        setRevealOriginX(100);
-      } else if (dx > 0 && slide > 0) {
-        nextSlide = (slide - 1) as 0 | 1 | 2;
-        progress = Math.min(1, dx / (vw * 0.72));
-        setRevealOriginX(0);
-        if (nextSlide === 0) setMountMirrorSlide(true);
-      }
+      const now = performance.now();
+      const dt = Math.max(8, now - swipe.lastTime) / 1000;
+      const instVel = -(e.clientX - swipe.lastX) / vw / dt;
+      swipe.velSlidesPerSec = swipe.velSlidesPerSec * 0.55 + instVel * 0.45;
+      swipe.lastX = e.clientX;
+      swipe.lastTime = now;
 
-      swipe.dx = dx;
-      swipe.nextSlide = nextSlide;
-      swipe.progress = progress;
-      setTargetSlide(nextSlide);
-      setRevealProgress(progress);
+      if (clampedPos < 0.98) setMountMirrorSlide(true);
+      springRef.current.pos = clampedPos;
+      setSlidePos(clampedPos);
     };
 
     const finishSwipe = (e: PointerEvent) => {
       if (!swipe || e.pointerId !== swipe.pointerId) return;
       if (swipe.active) {
-        const elapsed = Math.max(16, performance.now() - swipe.startAt);
-        const velocity = swipe.dx / elapsed;
-        const { nextSlide, progress } = swipe;
+        const sp = springRef.current;
+        sp.dragging = false;
         setIsDraggingSlide(false);
 
-        if (nextSlide !== null && (progress > 0.24 || Math.abs(velocity) > 0.42)) {
-          transitionToSlide(nextSlide, progress);
-        } else if (nextSlide !== null) {
-          cancelPortalTransition();
-        } else {
-          setTargetSlide(null);
-          setRevealProgress(0);
-        }
+        // Project slightly ahead using flick velocity so quick swipes feel effortless
+        const projected = sp.pos + swipe.velSlidesPerSec * 0.14;
+        const nextSlide = Math.max(0, Math.min(2, Math.round(projected))) as 0 | 1 | 2;
+        transitionToSlide(nextSlide, swipe.velSlidesPerSec);
 
         window.setTimeout(() => {
           didDragSlideRef.current = false;
@@ -467,14 +487,7 @@ export function App() {
       window.removeEventListener('pointerup', finishSwipe);
       window.removeEventListener('pointercancel', finishSwipe);
     };
-  }, [
-    isAdminRoute,
-    studioOpen,
-    connectedOpen,
-    lyricsOpen,
-    transitionToSlide,
-    cancelPortalTransition,
-  ]);
+  }, [isAdminRoute, studioOpen, connectedOpen, lyricsOpen, transitionToSlide]);
 
   const handleSetSleepTimer = useCallback((minutes: number | null) => {
     if (minutes === null) {
@@ -1173,73 +1186,44 @@ export function App() {
       <div className="bg-center-aura" aria-hidden="true" />
       <div className="stage-slides-viewport">
         {(() => {
-          const getPortalSlideStyle = (index: 0 | 1 | 2): React.CSSProperties => {
-            if (targetSlide === null) {
-              if (index === activeSlide) {
-                return {
-                  zIndex: 5,
-                  opacity: 1,
-                  clipPath: 'circle(150% at 50% 50%)',
-                  transform: 'scale(1)',
-                };
-              }
+          const getSpringSlideStyle = (index: 0 | 1 | 2): React.CSSProperties => {
+            const dist = index - slidePos;
+            const absD = Math.abs(dist);
+            if (absD > 1.08) {
               return {
-                zIndex: 1,
                 opacity: 0,
                 pointerEvents: 'none',
-                clipPath: 'circle(0% at 50% 50%)',
-                transform: 'scale(1)',
+                visibility: 'hidden',
+                transform: `translate3d(${dist * 100}%, 0, 0)`,
               };
             }
-
-            if (index === targetSlide) {
-              const r = (revealProgress * 145).toFixed(2);
-              const s = reducedMotion ? 1 : 1.05 - revealProgress * 0.05;
-              return {
-                zIndex: 8,
-                opacity: Math.min(1, 0.35 + revealProgress * 0.65),
-                clipPath: `circle(${r}% at ${revealOriginX}% 50%)`,
-                transform: `scale(${s.toFixed(4)})`,
-              };
-            }
-
-            if (index === activeSlide) {
-              const s = reducedMotion ? 1 : 1 - revealProgress * 0.045;
-              return {
-                zIndex: 4,
-                opacity: Math.max(0.25, 1 - revealProgress * 0.6),
-                clipPath: 'circle(150% at 50% 50%)',
-                transform: `scale(${s.toFixed(4)})`,
-              };
-            }
-
+            // Depth parallax: receding side glides at 68% with subtle scale-back; incoming glides smoothly over it
+            const isReceding = Math.abs(index - activeSlide) < absD && !isDraggingSlide;
+            const parallaxFactor = isReceding ? 68 : 96;
+            const tx = dist * parallaxFactor;
+            const scale = reducedMotion ? 1 : 1 - Math.min(1, absD) * 0.055;
+            const opacity = Math.max(0, 1 - Math.pow(Math.min(1, absD), 1.35) * 0.72);
+            const zIndex = Math.round((1.2 - absD) * 10);
             return {
-              zIndex: 1,
-              opacity: 0,
-              pointerEvents: 'none',
-              clipPath: 'circle(0% at 50% 50%)',
-              transform: 'scale(1)',
+              transform: `translate3d(${tx.toFixed(3)}%, 0, 0) scale(${scale.toFixed(4)})`,
+              opacity: Number(opacity.toFixed(3)),
+              zIndex,
             };
           };
 
-          const rimRadius = revealProgress * 145;
+          const seamFrac = Math.abs(slidePos - Math.round(slidePos));
+          const seamGlowOpacity = reducedMotion ? 0 : Math.min(0.65, seamFrac * 1.4);
 
           return (
             <>
-              <div
-                className={`stage-slide ${isDraggingSlide ? 'is-dragging' : ''}`}
-                style={getPortalSlideStyle(0)}
-              >
+              <div className="stage-slide" style={getSpringSlideStyle(0)}>
                 {mountMirrorSlide && (
                   <Suspense fallback={null}>
                     <MirrorStage theme={activeTheme} onExitMirror={() => transitionToSlide(1)} />
                   </Suspense>
                 )}
               </div>
-              <div
-                className={`stage-slide ${isDraggingSlide ? 'is-dragging' : ''}`}
-                style={getPortalSlideStyle(1)}
-              >
+              <div className="stage-slide" style={getSpringSlideStyle(1)}>
                 <FlowerCanvas
                   currentTime={currentTime}
                   duration={duration}
@@ -1252,10 +1236,7 @@ export function App() {
                   burstRef={burstRef}
                 />
               </div>
-              <div
-                className={`stage-slide ${isDraggingSlide ? 'is-dragging' : ''}`}
-                style={getPortalSlideStyle(2)}
-              >
+              <div className="stage-slide" style={getSpringSlideStyle(2)}>
                 <MeteorCanvas
                   currentTime={currentTime}
                   isPlaying={isPlaying}
@@ -1264,18 +1245,13 @@ export function App() {
                   sampleBass={sampleBass}
                 />
               </div>
-              {!reducedMotion && targetSlide !== null && (
+              {seamGlowOpacity > 0.01 && (
                 <div
-                  className={`stage-portal-rim ${isDraggingSlide ? 'is-dragging' : ''}`}
+                  className="stage-portal-rim"
                   aria-hidden="true"
                   style={{
-                    opacity: Math.sin(Math.min(1, revealProgress) * Math.PI) * 0.9,
-                    background: `radial-gradient(circle at ${revealOriginX}% 50%, transparent ${Math.max(
-                      0,
-                      rimRadius - 7
-                    ).toFixed(1)}%, ${activeTheme.auraRgba} ${rimRadius.toFixed(1)}%, ${activeTheme.swatch}66 ${(
-                      rimRadius + 1.5
-                    ).toFixed(1)}%, transparent ${(rimRadius + 10).toFixed(1)}%)`,
+                    opacity: seamGlowOpacity,
+                    background: `radial-gradient(ellipse 36% 78% at 50% 50%, ${activeTheme.auraRgba} 0%, ${activeTheme.swatch}28 45%, transparent 78%)`,
                   }}
                 />
               )}
