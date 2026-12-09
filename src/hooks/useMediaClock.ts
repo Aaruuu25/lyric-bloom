@@ -101,6 +101,7 @@ export function useMediaClock(
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
   const ytReadyRef = useRef(false);
   const pendingYtVideoRef = useRef<string | null>(null);
+  const pendingSeekRef = useRef<number | null>(null);
   const wantPlayRef = useRef(false);
   const volumeRef = useRef(1);
 
@@ -143,9 +144,16 @@ export function useMediaClock(
       }
     }
 
+    if (!ytVideoId) {
+      wantPlayRef.current = false;
+      pendingYtVideoRef.current = null;
+      pendingSeekRef.current = null;
+    }
+
     if (ytVideoId) {
       setIsBuffering(true);
       pendingYtVideoRef.current = ytVideoId;
+      pendingSeekRef.current = null;
       wantPlayRef.current = true;
       if (ytReadyRef.current && ytPlayerRef.current) {
         ytPlayerRef.current.loadVideoById(ytVideoId);
@@ -198,6 +206,13 @@ export function useMediaClock(
             }
             ytPlayerRef.current?.unMute?.();
             ytPlayerRef.current?.setVolume?.(Math.round(volumeRef.current * 100));
+            if (pendingSeekRef.current !== null) {
+              const targetSeek = pendingSeekRef.current;
+              pendingSeekRef.current = null;
+              ytPlayerRef.current?.seekTo(targetSeek, true);
+              lastYtRawRef.current = targetSeek;
+              interpTimeRef.current = targetSeek;
+            }
             if (wantPlayRef.current) {
               ytPlayerRef.current?.playVideo();
             }
@@ -212,9 +227,17 @@ export function useMediaClock(
               setYtError(null);
               const d = ytPlayerRef.current?.getDuration() ?? 0;
               if (d > 0) setDuration(d);
-              const t = ytPlayerRef.current?.getCurrentTime() ?? 0;
-              lastYtRawRef.current = t;
-              interpTimeRef.current = t;
+              if (pendingSeekRef.current !== null) {
+                const targetSeek = pendingSeekRef.current;
+                pendingSeekRef.current = null;
+                ytPlayerRef.current?.seekTo(targetSeek, true);
+                lastYtRawRef.current = targetSeek;
+                interpTimeRef.current = targetSeek;
+              } else {
+                const t = ytPlayerRef.current?.getCurrentTime() ?? 0;
+                lastYtRawRef.current = t;
+                interpTimeRef.current = t;
+              }
               lastPerfRef.current = performance.now();
             } else if (e.data === PS.PAUSED) {
               setIsPlaying(false);
@@ -288,15 +311,17 @@ export function useMediaClock(
       }
     };
 
+    const onTimeUpdate = () => {
+      if (audio.paused) syncAudio();
+    };
+
     audio.addEventListener('loadedmetadata', onLoadedMetadata);
     audio.addEventListener('durationchange', onDurationChange);
     audio.addEventListener('play', onPlay);
     audio.addEventListener('pause', onPause);
     audio.addEventListener('ended', onEndedHandler);
     audio.addEventListener('seeked', syncAudio);
-    audio.addEventListener('timeupdate', () => {
-      if (audio.paused) syncAudio();
-    });
+    audio.addEventListener('timeupdate', onTimeUpdate);
 
     return () => {
       audio.removeEventListener('loadedmetadata', onLoadedMetadata);
@@ -305,6 +330,7 @@ export function useMediaClock(
       audio.removeEventListener('pause', onPause);
       audio.removeEventListener('ended', onEndedHandler);
       audio.removeEventListener('seeked', syncAudio);
+      audio.removeEventListener('timeupdate', onTimeUpdate);
     };
   }, [sourceType]);
 
@@ -414,7 +440,12 @@ export function useMediaClock(
       const clamped = Math.max(0, Math.min(time, maxTime || time));
 
       if (sourceType === 'youtube') {
-        ytPlayerRef.current?.seekTo(clamped, true);
+        if (!ytReadyRef.current || !ytPlayerRef.current || isBuffering) {
+          pendingSeekRef.current = clamped;
+        } else {
+          pendingSeekRef.current = null;
+          ytPlayerRef.current.seekTo(clamped, true);
+        }
         lastYtRawRef.current = clamped;
         interpTimeRef.current = clamped;
         setCurrentTime(clamped);
@@ -426,7 +457,7 @@ export function useMediaClock(
       audio.currentTime = clamped;
       setCurrentTime(clamped);
     },
-    [duration, sourceType]
+    [duration, sourceType, isBuffering]
   );
 
   const setVolume = useCallback(

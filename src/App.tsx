@@ -541,7 +541,9 @@ export function App() {
 
     recorderRef.current = startClipRecording({
       getFlowerCanvas: () =>
-        stageRef.current?.querySelector('.flower-canvas') as HTMLCanvasElement | null,
+        stageRef.current?.querySelector(
+          activeSlideRef.current === 2 ? '.meteor-canvas' : '.flower-canvas'
+        ) as HTMLCanvasElement | null,
       getAudioElement: () => audioRef.current,
       getState: () => liveClipStateRef.current,
       maxSeconds: 20,
@@ -608,14 +610,12 @@ export function App() {
         setLrcText(snap.lrcText);
         setLines(parseLrc(snap.lrcText).lines);
       }
-      window.setTimeout(() => {
-        seek(snap.position);
-        if (snap.isPlaying) {
-          play();
-        } else {
-          pause();
-        }
-      }, 250);
+      seek(snap.position);
+      if (snap.isPlaying) {
+        play();
+      } else {
+        pause();
+      }
     },
     onRemoteTransport: (action, position) => {
       if (action === 'play') {
@@ -750,12 +750,16 @@ export function App() {
     const params = new URLSearchParams(window.location.search);
     const sharedVideo = params.get('v');
     const sharedTheme = params.get('t') as MoodThemeId | null;
+    const sharedCustomColor = sanitizeHexColor(params.get('c'));
     const sharedFlower = params.get('f') as FlowerSpeciesId | null;
     const sharedOffset = parseFloat(params.get('o') ?? '');
     const sharedTitle = params.get('title') ?? '';
     const sharedArtist = params.get('artist') ?? '';
 
-    if (sharedTheme && sharedTheme in MOOD_THEMES) {
+    if (sharedTheme === 'custom' && sharedCustomColor) {
+      setCustomColor(sharedCustomColor);
+      setThemeId('custom');
+    } else if (sharedTheme && sharedTheme in MOOD_THEMES) {
       setThemeId(sharedTheme);
     }
     if (sharedFlower && FLOWER_SPECIES.some((s) => s.id === sharedFlower)) {
@@ -984,6 +988,7 @@ export function App() {
     setMediaSource({ type: 'youtube', videoId });
     setMeta(newMeta);
     setLrcText(newLrcText);
+    setOffsetSec(0);
     setLines(parsedLines);
     recordYouTubePlay({
       videoId,
@@ -1068,6 +1073,7 @@ export function App() {
     url.search = '';
     url.searchParams.set('v', activeVideoId);
     url.searchParams.set('t', themeId);
+    if (themeId === 'custom') url.searchParams.set('c', customColor);
     url.searchParams.set('f', flowerId);
     if (offsetSec !== 0) url.searchParams.set('o', String(offsetSec));
     if (meta.title) url.searchParams.set('title', meta.title);
@@ -1319,7 +1325,9 @@ export function App() {
 
         {!mediaSource && (
           <div className="center-bloom-prompt">
-            Tap the flower to search a song
+            {activeSlide === 1
+              ? 'Tap the flower to search a song'
+              : 'Tap anywhere to search a song'}
           </div>
         )}
 

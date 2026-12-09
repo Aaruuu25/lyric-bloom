@@ -1,4 +1,5 @@
 import type { LyricLine, TrackMeta } from '../types/lyrics';
+import { sanitizeImageUrl } from './sanitize';
 
 interface PipState {
   lines: LyricLine[];
@@ -154,9 +155,10 @@ export async function openFloatingLyricPip(opts: {
 
       const syncUi = () => {
         const st = opts.getState();
-        if (st.meta.coverUrl) {
+        const safeCover = sanitizeImageUrl(st.meta.coverUrl);
+        if (safeCover) {
           coverImg.style.display = 'block';
-          if (coverImg.src !== st.meta.coverUrl) coverImg.src = st.meta.coverUrl;
+          if (coverImg.src !== safeCover) coverImg.src = safeCover;
         } else {
           coverImg.style.display = 'none';
         }
