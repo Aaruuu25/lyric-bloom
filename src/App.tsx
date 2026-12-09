@@ -945,7 +945,7 @@ export function App() {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'ArrowUp') {
         e.preventDefault();
         setCoverflowOpen((v) => !v);
         return;

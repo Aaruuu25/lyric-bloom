@@ -216,7 +216,7 @@ export async function openFloatingLyricPip(opts: {
       const switcherBtn = doc.createElement('button');
       switcherBtn.className = 'btn';
       switcherBtn.type = 'button';
-      switcherBtn.title = 'Song Switcher (Ctrl+S)';
+      switcherBtn.title = 'Song Switcher (Ctrl+Shift+↑)';
       switcherBtn.textContent = '☰';
 
       const playBtn = doc.createElement('button');
@@ -321,7 +321,7 @@ export async function openFloatingLyricPip(opts: {
       );
 
       pipWin.addEventListener('keydown', (e: KeyboardEvent) => {
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'ArrowUp') {
           e.preventDefault();
           toggleWheel();
         } else if (wheelOpen) {
