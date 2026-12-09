@@ -90,6 +90,12 @@ export function App() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [pureGarden, setPureGarden] = useState(false);
   const [mirrorMode, setMirrorMode] = useState(false);
+  const [mountMirrorSlide, setMountMirrorSlide] = useState(false);
+  const [dragOffsetPx, setDragOffsetPx] = useState(0);
+  const [isDraggingSlide, setIsDraggingSlide] = useState(false);
+  const mirrorModeRef = useRef(mirrorMode);
+  mirrorModeRef.current = mirrorMode;
+  const didDragSlideRef = useRef(false);
   const [sleepEndAt, setSleepEndAt] = useState<number | null>(null);
   const [sleepMinutesLeft, setSleepMinutesLeft] = useState<number | null>(null);
   const [isRecording, setIsRecording] = useState(false);
@@ -271,6 +277,123 @@ export function App() {
       }
     };
   }, [isAdminRoute, studioOpen, connectedOpen, lyricsOpen, setVolume]);
+
+  // Keep MirrorStage mounted while active or during slide transition, unmount after sliding back to Flower
+  useEffect(() => {
+    if (mirrorMode) {
+      setMountMirrorSlide(true);
+      return;
+    }
+    if (isDraggingSlide || dragOffsetPx !== 0) return;
+    const timer = window.setTimeout(() => {
+      setMountMirrorSlide(false);
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [mirrorMode, isDraggingSlide, dragOffsetPx]);
+
+  // Horizontal swipe/drag between Flower slide (0) and Mirror slide (1)
+  useEffect(() => {
+    const stageEl = stageRef.current;
+    if (!stageEl || isAdminRoute) return;
+
+    let swipe: {
+      pointerId: number;
+      startX: number;
+      startY: number;
+      startAt: number;
+      active: boolean;
+      cancelled: boolean;
+      currentOffset: number;
+    } | null = null;
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (studioOpen || connectedOpen || lyricsOpen) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+      const target = e.target as HTMLElement | null;
+      if (
+        target?.closest(
+          'button, a, input, textarea, select, [role="slider"], .stage-controls, .stage-top-left, .popover-panel, .up-next-pill, .center-error-pill, .center-start-actions, .stage-slide-dots, .mirror-error-card'
+        )
+      ) {
+        return;
+      }
+
+      swipe = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        startAt: performance.now(),
+        active: false,
+        cancelled: false,
+        currentOffset: 0,
+      };
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!swipe || e.pointerId !== swipe.pointerId || swipe.cancelled) return;
+      const dx = e.clientX - swipe.startX;
+      const dy = e.clientY - swipe.startY;
+
+      if (!swipe.active) {
+        if (Math.hypot(dx, dy) < 8) return;
+        if (Math.abs(dy) > Math.abs(dx) * 1.15) {
+          swipe.cancelled = true;
+          return;
+        }
+        swipe.active = true;
+        didDragSlideRef.current = true;
+        setIsDraggingSlide(true);
+      }
+
+      const vw = stageEl.clientWidth || window.innerWidth || 1;
+      let offset = 0;
+      if (!mirrorModeRef.current) {
+        offset = dx < 0 ? Math.max(-vw, dx) : Math.min(32, dx * 0.18);
+        if (offset < -4) setMountMirrorSlide(true);
+      } else {
+        offset = dx > 0 ? Math.min(vw, dx) : Math.max(-32, dx * 0.18);
+      }
+
+      swipe.currentOffset = offset;
+      setDragOffsetPx(offset);
+    };
+
+    const finishSwipe = (e: PointerEvent) => {
+      if (!swipe || e.pointerId !== swipe.pointerId) return;
+      if (swipe.active) {
+        const vw = stageEl.clientWidth || window.innerWidth || 1;
+        const elapsed = Math.max(16, performance.now() - swipe.startAt);
+        const offset = swipe.currentOffset;
+        const velocity = offset / elapsed;
+        const threshold = Math.max(70, vw * 0.22);
+
+        if (!mirrorModeRef.current && (offset < -threshold || velocity < -0.38)) {
+          setMirrorMode(true);
+        } else if (mirrorModeRef.current && (offset > threshold || velocity > 0.38)) {
+          setMirrorMode(false);
+        }
+
+        setIsDraggingSlide(false);
+        setDragOffsetPx(0);
+        window.setTimeout(() => {
+          didDragSlideRef.current = false;
+        }, 60);
+      }
+      swipe = null;
+    };
+
+    stageEl.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', finishSwipe);
+    window.addEventListener('pointercancel', finishSwipe);
+    return () => {
+      stageEl.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', finishSwipe);
+      window.removeEventListener('pointercancel', finishSwipe);
+    };
+  }, [isAdminRoute, studioOpen, connectedOpen, lyricsOpen]);
 
   const handleSetSleepTimer = useCallback((minutes: number | null) => {
     if (minutes === null) {
@@ -967,23 +1090,35 @@ export function App() {
         ) : null;
       })()}
       <div className="bg-center-aura" aria-hidden="true" />
-      {mirrorMode ? (
-        <Suspense fallback={null}>
-          <MirrorStage theme={activeTheme} onExitMirror={() => setMirrorMode(false)} />
-        </Suspense>
-      ) : (
-        <FlowerCanvas
-          currentTime={currentTime}
-          duration={duration}
-          isPlaying={isPlaying}
-          hasMedia={Boolean(mediaSource)}
-          theme={activeTheme}
-          flowerId={flowerId}
-          reducedMotion={reducedMotion}
-          sampleBass={sampleBass}
-          burstRef={burstRef}
-        />
-      )}
+      <div className="stage-slides-viewport">
+        <div
+          className={`stage-slides-track ${isDraggingSlide ? 'is-dragging' : ''}`}
+          style={{
+            transform: `translate3d(calc(${mirrorMode ? '-50%' : '0%'} + ${dragOffsetPx}px), 0, 0)`,
+          }}
+        >
+          <div className="stage-slide">
+            <FlowerCanvas
+              currentTime={currentTime}
+              duration={duration}
+              isPlaying={isPlaying}
+              hasMedia={Boolean(mediaSource)}
+              theme={activeTheme}
+              flowerId={flowerId}
+              reducedMotion={reducedMotion}
+              sampleBass={sampleBass}
+              burstRef={burstRef}
+            />
+          </div>
+          <div className="stage-slide">
+            {mountMirrorSlide && (
+              <Suspense fallback={null}>
+                <MirrorStage theme={activeTheme} onExitMirror={() => setMirrorMode(false)} />
+              </Suspense>
+            )}
+          </div>
+        </div>
+      </div>
       <div className="bg-film-grain" aria-hidden="true" />
       <div className="bg-vignette" aria-hidden="true" />
 
@@ -1008,6 +1143,10 @@ export function App() {
       <main
         className={`stage-center ${!mediaSource ? 'is-clickable-bloom' : ''}`}
         onClick={(e) => {
+          if (didDragSlideRef.current) {
+            didDragSlideRef.current = false;
+            return;
+          }
           if (studioOpen || connectedOpen || lyricsOpen) return;
           burstRef.current?.(e.clientX, e.clientY);
           if (!mediaSource) {
@@ -1073,6 +1212,29 @@ export function App() {
           />
         </section>
       )}
+
+      {/* Bottom-left slide indicator dots (Flowers / Sing-Along Mirror) */}
+      <nav
+        className={`stage-slide-dots ${controlsVisible ? 'is-visible' : 'is-idle'}`}
+        aria-label="Stage view slides"
+      >
+        <button
+          type="button"
+          className={`stage-slide-dot ${!mirrorMode ? 'is-active' : ''}`}
+          onClick={() => setMirrorMode(false)}
+          aria-label="Flower view"
+          aria-pressed={!mirrorMode}
+          title="Flowers (swipe right)"
+        />
+        <button
+          type="button"
+          className={`stage-slide-dot ${mirrorMode ? 'is-active' : ''}`}
+          onClick={() => setMirrorMode(true)}
+          aria-label="Sing-Along Mirror view"
+          aria-pressed={mirrorMode}
+          title="Sing-Along Mirror (swipe left)"
+        />
+      </nav>
 
       {/* Bottom controls */}
       <footer className="stage-controls">
