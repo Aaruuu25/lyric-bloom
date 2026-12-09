@@ -10,6 +10,9 @@ import type { StudioTab } from './components/TrackStudioModal';
 const AdminPage = lazy(() =>
   import('./components/AdminPage').then((m) => ({ default: m.AdminPage }))
 );
+const CoverflowSwitcher = lazy(() =>
+  import('./components/CoverflowSwitcher').then((m) => ({ default: m.CoverflowSwitcher }))
+);
 const ConnectedModal = lazy(() =>
   import('./components/ConnectedModal').then((m) => ({ default: m.ConnectedModal }))
 );
@@ -74,6 +77,7 @@ export function App() {
   const [studioOpen, setStudioOpen] = useState(false);
   const [connectedOpen, setConnectedOpen] = useState(false);
   const [lyricsOpen, setLyricsOpen] = useState(false);
+  const [coverflowOpen, setCoverflowOpen] = useState(false);
   const [studioTab, setStudioTab] = useState<StudioTab>('youtube');
   const [themeId, setThemeId] = useState<MoodThemeId>('rose-dusk');
   const [customColor, setCustomColor] = useState('#e8a4b4');
@@ -138,6 +142,18 @@ export function App() {
   const refreshLibrary = useCallback(() => {
     setLibrary(getLibrary());
   }, []);
+
+  const coverflowSongs = useMemo<SavedSong[]>(() => {
+    const map = new Map<string, SavedSong>();
+    for (const s of library.favorites) map.set(s.videoId, s);
+    for (const s of library.recents24h) {
+      if (!map.has(s.videoId)) map.set(s.videoId, s);
+    }
+    return [...map.values()];
+  }, [library.favorites, library.recents24h]);
+
+  const coverflowSongsRef = useRef<SavedSong[]>(coverflowSongs);
+  coverflowSongsRef.current = coverflowSongs;
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined'
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -254,7 +270,7 @@ export function App() {
     };
 
     const handleWheel = (e: WheelEvent) => {
-      if (studioOpen || connectedOpen || lyricsOpen) return;
+      if (studioOpen || connectedOpen || lyricsOpen || coverflowOpen) return;
       if (isScrollableTarget(e.target)) return;
       if (Math.abs(e.deltaY) < 0.5) return;
 
@@ -287,7 +303,7 @@ export function App() {
         window.clearTimeout(volumeHudTimerRef.current);
       }
     };
-  }, [isAdminRoute, studioOpen, connectedOpen, lyricsOpen, setVolume]);
+  }, [isAdminRoute, studioOpen, connectedOpen, lyricsOpen, coverflowOpen, setVolume]);
 
   // Keep MirrorStage mounted while active or intentionally dragged toward Mirror, unmount after settling away
   useEffect(() => {
@@ -398,7 +414,7 @@ export function App() {
     } | null = null;
 
     const onPointerDown = (e: PointerEvent) => {
-      if (studioOpen || connectedOpen || lyricsOpen) return;
+      if (studioOpen || connectedOpen || lyricsOpen || coverflowOpen) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
 
       const target = e.target as HTMLElement | null;
@@ -495,7 +511,7 @@ export function App() {
       window.removeEventListener('pointerup', finishSwipe);
       window.removeEventListener('pointercancel', finishSwipe);
     };
-  }, [isAdminRoute, studioOpen, connectedOpen, lyricsOpen, transitionToSlide]);
+  }, [isAdminRoute, studioOpen, connectedOpen, lyricsOpen, coverflowOpen, transitionToSlide]);
 
   const handleSetSleepTimer = useCallback((minutes: number | null) => {
     if (minutes === null) {
@@ -842,6 +858,8 @@ export function App() {
 
     const ctrl = await openFloatingLyricPip({
       getState: () => livePipStateRef.current,
+      getSongs: () => coverflowSongsRef.current,
+      onSelectSong: (song) => handlePlaySavedSongRef.current(song),
       onTogglePlay: () => {
         if (livePipStateRef.current.isPlaying) {
           pause();
@@ -923,12 +941,22 @@ export function App() {
   }, [lyricsOpen, connectedOpen, studioOpen]);
 
   useEffect(() => {
-    if (studioOpen || connectedOpen || lyricsOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-      if (e.code === 'Space') {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCoverflowOpen((v) => !v);
+        return;
+      }
+
+      if (studioOpen || connectedOpen || lyricsOpen || coverflowOpen) return;
+
+      if (e.key === 'q' || e.key === 'Q') {
+        e.preventDefault();
+        setCoverflowOpen(true);
+      } else if (e.code === 'Space') {
         e.preventDefault();
         handleUserTogglePlay();
       } else if (e.code === 'ArrowLeft') {
@@ -963,12 +991,14 @@ export function App() {
     studioOpen,
     connectedOpen,
     lyricsOpen,
+    coverflowOpen,
     lyricPosition,
     handleSelectLyricPosition,
     handleUserTogglePlay,
     handleUserSeek,
     currentTime,
     toggleFullscreen,
+    transitionToSlide,
   ]);
 
   const handleUploadAudio = (file: File) => {
@@ -1041,6 +1071,9 @@ export function App() {
     refreshLibrary();
     window.setTimeout(() => room.broadcastTrackChange(), 50);
   };
+
+  const handlePlaySavedSongRef = useRef(handlePlaySavedSong);
+  handlePlaySavedSongRef.current = handlePlaySavedSong;
 
   onTrackEndedRef.current = () => {
     if (autoPlayMode !== 'off' && nextSong && !upNextDismissed) {
@@ -1512,6 +1545,20 @@ export function App() {
         <div className="stage-toast" role="status">
           {toastMsg}
         </div>
+      )}
+
+      {coverflowOpen && (
+        <Suspense fallback={null}>
+          <CoverflowSwitcher
+            isOpen={coverflowOpen}
+            songs={coverflowSongs}
+            activeVideoId={activeVideoId}
+            onSelectSong={handlePlaySavedSong}
+            onToggleFavorite={handleToggleSavedFavorite}
+            onOpenSearch={() => openStudio('youtube')}
+            onClose={() => setCoverflowOpen(false)}
+          />
+        </Suspense>
       )}
 
       {lyricsOpen && (

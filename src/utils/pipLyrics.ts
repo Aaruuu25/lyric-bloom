@@ -1,4 +1,5 @@
 import type { LyricLine, TrackMeta } from '../types/lyrics';
+import type { SavedSong } from './songLibrary';
 import { sanitizeImageUrl } from './sanitize';
 
 interface PipState {
@@ -42,6 +43,8 @@ function getActiveLyricText(lines: LyricLine[], clockTime: number): {
 
 export async function openFloatingLyricPip(opts: {
   getState: () => PipState;
+  getSongs?: () => SavedSong[];
+  onSelectSong?: (song: SavedSong) => void;
   onTogglePlay: () => void;
   onClose: () => void;
 }): Promise<PipController | null> {
@@ -64,17 +67,23 @@ export async function openFloatingLyricPip(opts: {
         <style>
           * { box-sizing: border-box; margin: 0; padding: 0; }
           body {
-            background: radial-gradient(circle at 30% 30%, #1b1e36, #070811);
+            background: radial-gradient(circle at 30% 20%, #1b1e36, #070811);
             color: #f7f0e6;
             font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
             height: 100vh;
             display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
+            flex-direction: column;
+            justify-content: center;
             padding: 10px 14px;
             overflow: hidden;
             user-select: none;
+          }
+          .bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            width: 100%;
           }
           .left {
             display: flex;
@@ -116,6 +125,7 @@ export async function openFloatingLyricPip(opts: {
             font-size: 15px;
           }
           .untyped { opacity: 0.2; }
+          .actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
           .btn {
             width: 34px;
             height: 34px;
@@ -130,9 +140,64 @@ export async function openFloatingLyricPip(opts: {
             font-size: 13px;
           }
           .btn:hover { background: rgba(247,240,230,0.2); }
+          .btn.is-active {
+            border-color: rgba(249,223,159,0.55);
+            color: #f9df9f;
+            background: rgba(249,223,159,0.15);
+          }
+          .wheel {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(247,240,230,0.1);
+          }
+          .wheel.is-open { display: flex; }
+          .fan {
+            position: relative;
+            width: 100%;
+            height: 112px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            perspective: 720px;
+          }
+          .card {
+            position: absolute;
+            width: 96px;
+            height: 96px;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid rgba(247,240,230,0.22);
+            background: #14172b;
+            cursor: pointer;
+            transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+            box-shadow: 0 12px 26px rgba(0,0,0,0.55);
+          }
+          .card.is-center {
+            border-color: rgba(249,223,159,0.72);
+            box-shadow: 0 14px 32px rgba(0,0,0,0.65), 0 0 18px rgba(249,223,159,0.28);
+          }
+          .card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+          .wheel-label {
+            font-size: 12px;
+            color: #f7f0e6;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 92%;
+          }
+          .wheel-sub {
+            font-size: 10.5px;
+            color: rgba(247,240,230,0.56);
+          }
         </style>
       `;
 
+      const bar = doc.createElement('div');
+      bar.className = 'bar';
       const left = doc.createElement('div');
       left.className = 'left';
       const coverImg = doc.createElement('img');
@@ -146,12 +211,142 @@ export async function openFloatingLyricPip(opts: {
       metaDiv.append(titleEl, lyricEl);
       left.append(coverImg, metaDiv);
 
+      const actions = doc.createElement('div');
+      actions.className = 'actions';
+      const switcherBtn = doc.createElement('button');
+      switcherBtn.className = 'btn';
+      switcherBtn.type = 'button';
+      switcherBtn.title = 'Song Switcher (Ctrl+K / Q)';
+      switcherBtn.textContent = '☰';
+
       const playBtn = doc.createElement('button');
       playBtn.className = 'btn';
       playBtn.type = 'button';
       playBtn.onclick = () => opts.onTogglePlay();
 
-      doc.body.append(left, playBtn);
+      actions.append(switcherBtn, playBtn);
+      bar.append(left, actions);
+
+      const wheel = doc.createElement('div');
+      wheel.className = 'wheel';
+      const fanEl = doc.createElement('div');
+      fanEl.className = 'fan';
+      const wheelLabel = doc.createElement('div');
+      wheelLabel.className = 'wheel-label';
+      const wheelSub = doc.createElement('div');
+      wheelSub.className = 'wheel-sub';
+      wheelSub.textContent = 'Scroll or ← → • Enter / click center to play';
+      wheel.append(fanEl, wheelLabel, wheelSub);
+
+      doc.body.append(bar, wheel);
+
+      let wheelOpen = false;
+      let focusIdx = 0;
+      let wheelAccum = 0;
+
+      const renderWheel = () => {
+        const songs = opts.getSongs?.() ?? [];
+        fanEl.textContent = '';
+        if (songs.length === 0) {
+          wheelLabel.textContent = 'No saved or recent songs yet';
+          return;
+        }
+        focusIdx = Math.max(0, Math.min(songs.length - 1, focusIdx));
+        songs.forEach((song, idx) => {
+          const offset = idx - focusIdx;
+          const abs = Math.abs(offset);
+          if (abs > 3) return;
+          const card = doc.createElement('button');
+          card.type = 'button';
+          card.className = `card ${offset === 0 ? 'is-center' : ''}`;
+          const tx = offset * 74;
+          const tz = -abs * 45;
+          const rotY = offset === 0 ? 0 : offset < 0 ? 25 : -25;
+          const scale = offset === 0 ? 1 : Math.max(0.64, 0.86 - abs * 0.1);
+          card.style.transform = `translate3d(${tx}px, 0, ${tz}px) rotateY(${rotY}deg) scale(${scale})`;
+          card.style.zIndex = String(20 - abs);
+          card.style.opacity = String(offset === 0 ? 1 : Math.max(0.35, 0.85 - abs * 0.18));
+          const safeArt = sanitizeImageUrl(song.meta.coverUrl);
+          if (safeArt) {
+            const img = doc.createElement('img');
+            img.src = safeArt;
+            img.alt = song.meta.title;
+            card.appendChild(img);
+          }
+          card.onclick = () => {
+            if (offset === 0) {
+              opts.onSelectSong?.(song);
+              toggleWheel(false);
+            } else {
+              focusIdx = idx;
+              renderWheel();
+            }
+          };
+          fanEl.appendChild(card);
+        });
+        const focused = songs[focusIdx];
+        wheelLabel.textContent = `${focused.meta.title} — ${focused.meta.artist}`;
+      };
+
+      const toggleWheel = (force?: boolean) => {
+        wheelOpen = typeof force === 'boolean' ? force : !wheelOpen;
+        wheel.classList.toggle('is-open', wheelOpen);
+        switcherBtn.classList.toggle('is-active', wheelOpen);
+        try {
+          pipWin.resizeTo?.(wheelOpen ? 560 : 520, wheelOpen ? 268 : 96);
+        } catch {
+          // ignore
+        }
+        if (wheelOpen) renderWheel();
+      };
+
+      switcherBtn.onclick = () => toggleWheel();
+
+      pipWin.addEventListener(
+        'wheel',
+        (e: WheelEvent) => {
+          if (!wheelOpen) return;
+          e.preventDefault();
+          const songs = opts.getSongs?.() ?? [];
+          if (songs.length === 0) return;
+          wheelAccum += Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+          if (Math.abs(wheelAccum) >= 42) {
+            const dir = wheelAccum > 0 ? 1 : -1;
+            wheelAccum = 0;
+            focusIdx = Math.max(0, Math.min(songs.length - 1, focusIdx + dir));
+            renderWheel();
+          }
+        },
+        { passive: false }
+      );
+
+      pipWin.addEventListener('keydown', (e: KeyboardEvent) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          toggleWheel();
+        } else if (e.key.toLowerCase() === 'q') {
+          e.preventDefault();
+          toggleWheel();
+        } else if (wheelOpen) {
+          const songs = opts.getSongs?.() ?? [];
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            toggleWheel(false);
+          } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            focusIdx = Math.min(Math.max(0, songs.length - 1), focusIdx + 1);
+            renderWheel();
+          } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            focusIdx = Math.max(0, focusIdx - 1);
+            renderWheel();
+          } else if (e.key === 'Enter' && songs[focusIdx]) {
+            e.preventDefault();
+            opts.onSelectSong?.(songs[focusIdx]);
+            toggleWheel(false);
+          }
+        }
+      });
 
       const syncUi = () => {
         const st = opts.getState();
