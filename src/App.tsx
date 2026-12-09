@@ -90,8 +90,8 @@ export function App() {
   });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [pureGarden, setPureGarden] = useState(false);
-  const [activeSlide, setActiveSlide] = useState<0 | 1 | 2>(0);
-  const mirrorMode = activeSlide === 2;
+  const [activeSlide, setActiveSlide] = useState<0 | 1 | 2>(1);
+  const mirrorMode = activeSlide === 0;
   const [mountMirrorSlide, setMountMirrorSlide] = useState(false);
   const [dragOffsetPx, setDragOffsetPx] = useState(0);
   const [isDraggingSlide, setIsDraggingSlide] = useState(false);
@@ -353,9 +353,9 @@ export function App() {
       let offset = 0;
       if (dx < 0) {
         offset = slide < 2 ? Math.max(-vw, dx) : Math.max(-32, dx * 0.18);
-        if (slide === 1 && offset < -4) setMountMirrorSlide(true);
       } else {
         offset = slide > 0 ? Math.min(vw, dx) : Math.min(32, dx * 0.18);
+        if (slide === 1 && offset > 4) setMountMirrorSlide(true);
       }
 
       swipe.currentOffset = offset;
@@ -852,7 +852,7 @@ export function App() {
         window.setTimeout(() => setToastMsg(null), 2000);
       } else if (e.key === 'm' || e.key === 'M') {
         e.preventDefault();
-        setActiveSlide((s) => (s === 2 ? 0 : 2));
+        setActiveSlide((s) => (s === 0 ? 1 : 0));
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -1102,6 +1102,13 @@ export function App() {
           }}
         >
           <div className="stage-slide">
+            {mountMirrorSlide && (
+              <Suspense fallback={null}>
+                <MirrorStage theme={activeTheme} onExitMirror={() => setActiveSlide(1)} />
+              </Suspense>
+            )}
+          </div>
+          <div className="stage-slide">
             <FlowerCanvas
               currentTime={currentTime}
               duration={duration}
@@ -1122,13 +1129,6 @@ export function App() {
               reducedMotion={reducedMotion}
               sampleBass={sampleBass}
             />
-          </div>
-          <div className="stage-slide">
-            {mountMirrorSlide && (
-              <Suspense fallback={null}>
-                <MirrorStage theme={activeTheme} onExitMirror={() => setActiveSlide(0)} />
-              </Suspense>
-            )}
           </div>
         </div>
       </div>
@@ -1226,7 +1226,7 @@ export function App() {
         </section>
       )}
 
-      {/* Bottom-left slide indicator dots (Flowers / Meteor Shower / Sing-Along Mirror) */}
+      {/* Bottom-left slide indicator dots (Mirror / Flowers Home / Meteor Shower) */}
       <nav
         className={`stage-slide-dots ${controlsVisible ? 'is-visible' : 'is-idle'}`}
         aria-label="Stage view slides"
@@ -1235,25 +1235,25 @@ export function App() {
           type="button"
           className={`stage-slide-dot ${activeSlide === 0 ? 'is-active' : ''}`}
           onClick={() => setActiveSlide(0)}
-          aria-label="Flower view"
+          aria-label="Sing-Along Mirror view"
           aria-pressed={activeSlide === 0}
-          title="Flowers"
+          title="Sing-Along Mirror"
         />
         <button
           type="button"
           className={`stage-slide-dot ${activeSlide === 1 ? 'is-active' : ''}`}
           onClick={() => setActiveSlide(1)}
-          aria-label="Meteor shower view"
+          aria-label="Flower view"
           aria-pressed={activeSlide === 1}
-          title="Meteor Shower"
+          title="Flowers"
         />
         <button
           type="button"
           className={`stage-slide-dot ${activeSlide === 2 ? 'is-active' : ''}`}
           onClick={() => setActiveSlide(2)}
-          aria-label="Sing-Along Mirror view"
+          aria-label="Meteor shower view"
           aria-pressed={activeSlide === 2}
-          title="Sing-Along Mirror"
+          title="Meteor Shower"
         />
       </nav>
 
@@ -1287,7 +1287,7 @@ export function App() {
           onToggleFullscreen={toggleFullscreen}
           onToggleReducedMotion={() => setReducedMotion((v) => !v)}
           onTogglePureGarden={() => setPureGarden((v) => !v)}
-          onToggleMirrorMode={() => setActiveSlide((s) => (s === 2 ? 0 : 2))}
+          onToggleMirrorMode={() => setActiveSlide((s) => (s === 0 ? 1 : 0))}
           onToggleRecord={handleToggleRecord}
           onTogglePip={handleTogglePip}
           onSetSleepTimer={handleSetSleepTimer}
