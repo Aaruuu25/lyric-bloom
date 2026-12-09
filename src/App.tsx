@@ -289,15 +289,15 @@ export function App() {
     };
   }, [isAdminRoute, studioOpen, connectedOpen, lyricsOpen, setVolume]);
 
-  // Keep MirrorStage mounted while active or visible during spring slide, unmount after settling away
+  // Keep MirrorStage mounted while active or intentionally dragged toward Mirror, unmount after settling away
   useEffect(() => {
-    if (mirrorMode || slidePos < 0.98) {
+    if (mirrorMode || slidePos < 0.95) {
       setMountMirrorSlide(true);
       return;
     }
     if (isDraggingSlide) return;
     const timer = window.setTimeout(() => {
-      if (springRef.current.pos >= 0.98 && activeSlideRef.current !== 0) {
+      if (springRef.current.pos >= 0.95 && activeSlideRef.current !== 0) {
         setMountMirrorSlide(false);
       }
     }, 320);
@@ -317,13 +317,21 @@ export function App() {
       const dt = Math.min(0.032, Math.max(0.001, (now - sp.lastTs) / 1000));
       sp.lastTs = now;
 
-      // Critically damped spring (stiffness 190, damping 27.5) for ultra-silky fluid glide
+      // Overdamped spring (stiffness 190, damping 29) for silky glide with zero overshoot into neighboring slides
       const stiffness = 190;
-      const damping = 27.5;
+      const damping = 29;
       const force = (sp.target - sp.pos) * stiffness;
       const acc = force - sp.vel * damping;
+      const prevDiff = sp.target - sp.pos;
       sp.vel += acc * dt;
       sp.pos += sp.vel * dt;
+      const nextDiff = sp.target - sp.pos;
+
+      // Clamp any tiny numerical crossing past target
+      if (prevDiff * nextDiff < 0 && Math.abs(nextDiff) < 0.05) {
+        sp.pos = sp.target;
+        sp.vel = 0;
+      }
 
       if (Math.abs(sp.target - sp.pos) < 0.0008 && Math.abs(sp.vel) < 0.002) {
         sp.pos = sp.target;
@@ -453,7 +461,7 @@ export function App() {
       swipe.lastX = e.clientX;
       swipe.lastTime = now;
 
-      if (clampedPos < 0.98) setMountMirrorSlide(true);
+      if (clampedPos < 0.95) setMountMirrorSlide(true);
       springRef.current.pos = clampedPos;
       setSlidePos(clampedPos);
     };
@@ -1189,7 +1197,7 @@ export function App() {
           const getSpringSlideStyle = (index: 0 | 1 | 2): React.CSSProperties => {
             const dist = index - slidePos;
             const absD = Math.abs(dist);
-            if (absD > 1.08) {
+            if (absD >= 0.995) {
               return {
                 opacity: 0,
                 pointerEvents: 'none',
@@ -1197,12 +1205,12 @@ export function App() {
                 transform: `translate3d(${dist * 100}%, 0, 0)`,
               };
             }
-            // Depth parallax: receding side glides at 68% with subtle scale-back; incoming glides smoothly over it
+            // Depth parallax: receding side glides at 68% with subtle scale-back; incoming glides smoothly at 100%
             const isReceding = Math.abs(index - activeSlide) < absD && !isDraggingSlide;
-            const parallaxFactor = isReceding ? 68 : 96;
+            const parallaxFactor = isReceding ? 68 : 100;
             const tx = dist * parallaxFactor;
-            const scale = reducedMotion ? 1 : 1 - Math.min(1, absD) * 0.055;
-            const opacity = Math.max(0, 1 - Math.pow(Math.min(1, absD), 1.35) * 0.72);
+            const scale = reducedMotion ? 1 : 1 - absD * 0.055;
+            const opacity = Math.max(0, 1 - Math.pow(absD, 1.35));
             const zIndex = Math.round((1.2 - absD) * 10);
             return {
               transform: `translate3d(${tx.toFixed(3)}%, 0, 0) scale(${scale.toFixed(4)})`,
