@@ -1,9 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getValidSpotifyToken, loadSpotifySdk, playSpotifyUri } from '../utils/spotifyClient';
 
 export type MediaSource =
   | { type: 'audio'; src: string }
   | { type: 'youtube'; videoId: string }
+  | { type: 'spotify'; uri: string; trackId: string }
   | null;
+
+interface SpotifyPlayerInstance {
+  connect: () => Promise<boolean>;
+  disconnect: () => void;
+  addListener: (event: string, cb: (payload: unknown) => void) => void;
+  resume: () => Promise<void>;
+  pause: () => Promise<void>;
+  seek: (positionMs: number) => Promise<void>;
+  setVolume: (volume: number) => Promise<void>;
+}
 
 interface YTPlayerInstance {
   playVideo: () => void;
@@ -92,10 +104,13 @@ export interface MediaClockState {
 
 export function useMediaClock(
   source: MediaSource,
-  onEnded?: () => void
+  onEnded?: () => void,
+  onSpotifyFallback?: (trackId: string) => void
 ): MediaClockState {
   const onEndedRef = useRef(onEnded);
   onEndedRef.current = onEnded;
+  const onSpotifyFallbackRef = useRef(onSpotifyFallback);
+  onSpotifyFallbackRef.current = onSpotifyFallback;
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const ytContainerRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
@@ -104,6 +119,12 @@ export function useMediaClock(
   const pendingSeekRef = useRef<number | null>(null);
   const wantPlayRef = useRef(false);
   const volumeRef = useRef(1);
+
+  const spotifyPlayerRef = useRef<SpotifyPlayerInstance | null>(null);
+  const spotifyDeviceIdRef = useRef<string | null>(null);
+  const spotifyUriRef = useRef<string | null>(null);
+  const spotifyClockRef = useRef({ posSec: 0, paused: true, updatedAt: 0 });
+  const spotifyPrevPosRef = useRef(0);
 
   const rafRef = useRef<number | null>(null);
   const lastYtRawRef = useRef(0);
@@ -119,6 +140,8 @@ export function useMediaClock(
   const sourceType = source?.type ?? null;
   const audioSrc = source?.type === 'audio' ? source.src : null;
   const ytVideoId = source?.type === 'youtube' ? source.videoId : null;
+  const spotifyUri = source?.type === 'spotify' ? source.uri : null;
+  const spotifyTrackId = source?.type === 'spotify' ? source.trackId : null;
 
   // Handle source switching
   useEffect(() => {
@@ -148,6 +171,12 @@ export function useMediaClock(
       wantPlayRef.current = false;
       pendingYtVideoRef.current = null;
       pendingSeekRef.current = null;
+      ytPlayerRef.current?.pauseVideo?.();
+    }
+
+    if (!spotifyUri) {
+      spotifyUriRef.current = null;
+      spotifyPlayerRef.current?.pause?.().catch(() => {});
     }
 
     if (ytVideoId) {
@@ -168,7 +197,117 @@ export function useMediaClock(
       }, 2800);
       return () => window.clearTimeout(timer);
     }
-  }, [sourceType, audioSrc, ytVideoId]);
+
+    if (spotifyUri && spotifyTrackId) {
+      setIsBuffering(true);
+      spotifyUriRef.current = spotifyUri;
+      spotifyPrevPosRef.current = 0;
+      spotifyClockRef.current = { posSec: 0, paused: true, updatedAt: performance.now() };
+      let cancelled = false;
+
+      const startPlayback = async (deviceId: string) => {
+        const res = await playSpotifyUri(deviceId, spotifyUri);
+        if (cancelled) return;
+        if (!res.ok) {
+          setIsBuffering(false);
+          onSpotifyFallbackRef.current?.(spotifyTrackId);
+        }
+      };
+
+      if (spotifyPlayerRef.current && spotifyDeviceIdRef.current) {
+        startPlayback(spotifyDeviceIdRef.current);
+      } else {
+        loadSpotifySdk()
+          .then(async () => {
+            if (cancelled) return;
+            const SpotifyNS = (
+              window as unknown as {
+                Spotify?: {
+                  Player: new (opts: {
+                    name: string;
+                    getOAuthToken: (cb: (t: string) => void) => void;
+                    volume?: number;
+                  }) => SpotifyPlayerInstance;
+                };
+              }
+            ).Spotify;
+            if (!SpotifyNS) {
+              setIsBuffering(false);
+              onSpotifyFallbackRef.current?.(spotifyTrackId);
+              return;
+            }
+
+            if (!spotifyPlayerRef.current) {
+              const player = new SpotifyNS.Player({
+                name: 'Lyric Bloom',
+                getOAuthToken: (cb) => {
+                  getValidSpotifyToken().then((t) => {
+                    if (t) cb(t);
+                  });
+                },
+                volume: volumeRef.current,
+              });
+
+              player.addListener('ready', (payload) => {
+                const { device_id } = payload as { device_id: string };
+                spotifyDeviceIdRef.current = device_id;
+                if (!cancelled && spotifyUriRef.current) {
+                  startPlayback(device_id);
+                }
+              });
+
+              player.addListener('account_error', () => {
+                setIsBuffering(false);
+                if (spotifyTrackId) onSpotifyFallbackRef.current?.(spotifyTrackId);
+              });
+
+              player.addListener('initialization_error', () => {
+                setIsBuffering(false);
+                if (spotifyTrackId) onSpotifyFallbackRef.current?.(spotifyTrackId);
+              });
+
+              player.addListener('player_state_changed', (rawState) => {
+                if (!rawState || !spotifyUriRef.current) return;
+                const st = rawState as {
+                  paused: boolean;
+                  position: number;
+                  duration: number;
+                };
+                const posSec = st.position / 1000;
+                const durSec = st.duration / 1000;
+                spotifyClockRef.current = {
+                  posSec,
+                  paused: st.paused,
+                  updatedAt: performance.now(),
+                };
+                if (durSec > 0) setDuration(durSec);
+                setCurrentTime(posSec);
+                setIsPlaying(!st.paused);
+                setIsBuffering(false);
+
+                if (st.paused && posSec === 0 && spotifyPrevPosRef.current > 2) {
+                  onEndedRef.current?.();
+                }
+                spotifyPrevPosRef.current = posSec;
+              });
+
+              spotifyPlayerRef.current = player;
+              await player.connect();
+            }
+          })
+          .catch(() => {
+            if (!cancelled) {
+              setIsBuffering(false);
+              onSpotifyFallbackRef.current?.(spotifyTrackId);
+            }
+          });
+      }
+
+      return () => {
+        cancelled = true;
+      };
+    }
+  }, [sourceType, audioSrc, ytVideoId, spotifyUri, spotifyTrackId]);
 
   // Initialize YouTube player lazily when first YouTube source is used
   useEffect(() => {
@@ -377,6 +516,12 @@ export function useMediaClock(
 
           setCurrentTime(interpTimeRef.current);
         }
+      } else if (sourceType === 'spotify') {
+        const sc = spotifyClockRef.current;
+        if (!sc.paused) {
+          const elapsed = Math.max(0, (now - sc.updatedAt) / 1000);
+          setCurrentTime(sc.posSec + elapsed);
+        }
       }
 
       rafRef.current = requestAnimationFrame(tick);
@@ -401,6 +546,10 @@ export function useMediaClock(
   }, [isPlaying, isBuffering, sourceType]);
 
   const play = useCallback(async () => {
+    if (sourceType === 'spotify') {
+      await spotifyPlayerRef.current?.resume?.();
+      return;
+    }
     if (sourceType === 'youtube') {
       wantPlayRef.current = true;
       ytPlayerRef.current?.unMute?.();
@@ -418,6 +567,10 @@ export function useMediaClock(
   }, [sourceType]);
 
   const pause = useCallback(() => {
+    if (sourceType === 'spotify') {
+      spotifyPlayerRef.current?.pause?.();
+      return;
+    }
     if (sourceType === 'youtube') {
       wantPlayRef.current = false;
       ytPlayerRef.current?.pauseVideo();
@@ -438,6 +591,17 @@ export function useMediaClock(
     (time: number) => {
       const maxTime = duration > 0 ? duration : time;
       const clamped = Math.max(0, Math.min(time, maxTime || time));
+
+      if (sourceType === 'spotify') {
+        spotifyPlayerRef.current?.seek?.(Math.round(clamped * 1000));
+        spotifyClockRef.current = {
+          posSec: clamped,
+          paused: spotifyClockRef.current.paused,
+          updatedAt: performance.now(),
+        };
+        setCurrentTime(clamped);
+        return;
+      }
 
       if (sourceType === 'youtube') {
         if (!ytReadyRef.current || !ytPlayerRef.current || isBuffering) {
@@ -468,6 +632,7 @@ export function useMediaClock(
         audioRef.current.volume = clamped;
       }
       ytPlayerRef.current?.setVolume?.(Math.round(clamped * 100));
+      spotifyPlayerRef.current?.setVolume?.(clamped);
     },
     []
   );

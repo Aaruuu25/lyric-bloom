@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef } from 'react';
  */
 export function useBassAnalyser(
   audioRef: React.RefObject<HTMLAudioElement | null>,
-  sourceType: 'audio' | 'youtube' | null,
+  sourceType: 'audio' | 'youtube' | 'spotify' | null,
   isPlaying: boolean
 ) {
   const ctxRef = useRef<AudioContext | null>(null);

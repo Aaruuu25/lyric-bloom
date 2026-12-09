@@ -45,6 +45,11 @@ import { buildCustomMoodTheme, extractColorFromImage } from './utils/paletteExtr
 import { openFloatingLyricPip, type PipController } from './utils/pipLyrics';
 import { sanitizeHexColor, sanitizeImageUrl } from './utils/sanitize';
 import {
+  handleSpotifyCallbackIfPresent,
+  type SpotifyTrackItem,
+} from './utils/spotifyClient';
+import { useAuthBridge } from './utils/authBridge';
+import {
   getLibrary,
   isSongFavorite,
   recordYouTubePlay,
@@ -161,6 +166,7 @@ export function App() {
   );
 
   const onTrackEndedRef = useRef<() => void>(() => {});
+  const onSpotifyFallbackRef = useRef<(trackId: string) => void>(() => {});
 
   const {
     audioRef,
@@ -174,7 +180,11 @@ export function App() {
     pause,
     seek,
     setVolume,
-  } = useMediaClock(mediaSource, () => onTrackEndedRef.current());
+  } = useMediaClock(
+    mediaSource,
+    () => onTrackEndedRef.current(),
+    (trackId) => onSpotifyFallbackRef.current(trackId)
+  );
 
   const controlsVisible = useIdleVisibility(isPlaying, studioOpen || connectedOpen || lyricsOpen, 3000);
   const { sampleBass } = useBassAnalyser(audioRef, mediaSource?.type ?? null, isPlaying);
@@ -1009,6 +1019,75 @@ export function App() {
     setMediaSource({ type: 'audio', src: url });
   };
 
+  const { getToken } = useAuthBridge();
+  const activeSpotifyTrackRef = useRef<SpotifyTrackItem | null>(null);
+
+  useEffect(() => {
+    handleSpotifyCallbackIfPresent().then((result) => {
+      if (result === 'connected') {
+        setStudioTab('spotify');
+        setStudioOpen(true);
+        setToastMsg('Spotify connected');
+        window.setTimeout(() => setToastMsg(null), 2600);
+      } else if (result === 'error') {
+        setToastMsg('Spotify login was cancelled or failed');
+        window.setTimeout(() => setToastMsg(null), 3000);
+      }
+    });
+  }, []);
+
+  onSpotifyFallbackRef.current = async (trackId: string) => {
+    const track = activeSpotifyTrackRef.current;
+    if (!track || track.id !== trackId) return;
+    setToastMsg('Spotify Free detected — playing synced audio stream');
+    window.setTimeout(() => setToastMsg(null), 3200);
+    try {
+      const token = await getToken();
+      const headers: Record<string, string> = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const q = `${track.artist} ${track.name}`.trim();
+      const resp = await fetch(`/api/youtube-search?q=${encodeURIComponent(q)}`, { headers });
+      if (!resp.ok) return;
+      const data = (await resp.json()) as { items?: YouTubeSearchResult[] };
+      const first = data.items?.[0];
+      if (!first) return;
+      ytFallbackQueueRef.current = data.items?.slice(1) ?? [];
+      setMediaSource({ type: 'youtube', videoId: first.videoId });
+      recordYouTubePlay({
+        videoId: first.videoId,
+        meta: {
+          title: track.name,
+          artist: track.artist,
+          coverUrl: track.coverUrl || first.thumbnailUrl,
+        },
+        lrcText,
+        offsetSec: 0,
+        themeId,
+        flowerId,
+      });
+      refreshLibrary();
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSelectSpotify = (
+    track: SpotifyTrackItem,
+    newLrcText: string,
+    parsedLines: LyricLine[]
+  ) => {
+    activeSpotifyTrackRef.current = track;
+    setMediaSource({ type: 'spotify', uri: track.uri, trackId: track.id });
+    setMeta({
+      title: track.name,
+      artist: track.artist,
+      coverUrl: track.coverUrl || null,
+    });
+    setLrcText(newLrcText);
+    setOffsetSec(0);
+    setLines(parsedLines);
+  };
+
   const handleSelectYouTube = (
     videoId: string,
     newMeta: TrackMeta,
@@ -1672,6 +1751,7 @@ export function App() {
             onUpdateMeta={setMeta}
             onUploadAudio={handleUploadAudio}
             onSelectYouTube={handleSelectYouTube}
+            onSelectSpotify={handleSelectSpotify}
             onUpdateYouTubeLyrics={handleUpdateYouTubeLyrics}
             onApplyLrc={handleApplyLrc}
             onPlayFromStart={handlePlayFromStart}
