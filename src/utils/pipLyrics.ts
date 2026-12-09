@@ -320,30 +320,40 @@ export async function openFloatingLyricPip(opts: {
         { passive: false }
       );
 
-      pipWin.addEventListener('keydown', (e: KeyboardEvent) => {
-        if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'ArrowUp') {
-          e.preventDefault();
-          toggleWheel();
-        } else if (wheelOpen) {
-          const songs = opts.getSongs?.() ?? [];
-          if (e.key === 'Escape') {
+      pipWin.addEventListener(
+        'keydown',
+        (e: KeyboardEvent) => {
+          const isCombo =
+            ((e.ctrlKey || e.metaKey) &&
+              e.shiftKey &&
+              (e.key === 'ArrowUp' || e.code === 'ArrowUp')) ||
+            (e.altKey && e.key.toLowerCase() === 's');
+          if (isCombo) {
             e.preventDefault();
-            toggleWheel(false);
-          } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-            e.preventDefault();
-            focusIdx = Math.min(Math.max(0, songs.length - 1), focusIdx + 1);
-            renderWheel();
-          } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-            e.preventDefault();
-            focusIdx = Math.max(0, focusIdx - 1);
-            renderWheel();
-          } else if (e.key === 'Enter' && songs[focusIdx]) {
-            e.preventDefault();
-            opts.onSelectSong?.(songs[focusIdx]);
-            toggleWheel(false);
+            e.stopPropagation();
+            toggleWheel();
+          } else if (wheelOpen) {
+            const songs = opts.getSongs?.() ?? [];
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              toggleWheel(false);
+            } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+              e.preventDefault();
+              focusIdx = Math.min(Math.max(0, songs.length - 1), focusIdx + 1);
+              renderWheel();
+            } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              focusIdx = Math.max(0, focusIdx - 1);
+              renderWheel();
+            } else if (e.key === 'Enter' && songs[focusIdx]) {
+              e.preventDefault();
+              opts.onSelectSong?.(songs[focusIdx]);
+              toggleWheel(false);
+            }
           }
-        }
-      });
+        },
+        true
+      );
 
       const syncUi = () => {
         const st = opts.getState();

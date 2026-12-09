@@ -11,6 +11,7 @@ interface NowPlayingCardProps {
   isPipOpen: boolean;
   onToggleFavorite: () => void;
   onTogglePip: () => void;
+  onOpenCoverflow: () => void;
   onShareClick: () => void;
   onEditClick: () => void;
 }
@@ -25,6 +26,7 @@ export function NowPlayingCard({
   isPipOpen,
   onToggleFavorite,
   onTogglePip,
+  onOpenCoverflow,
   onShareClick,
   onEditClick,
 }: NowPlayingCardProps) {
@@ -32,7 +34,14 @@ export function NowPlayingCard({
 
   return (
     <div className="now-playing-card" role="region" aria-label="Now playing">
-      <div className="now-playing-cover">
+      <button
+        type="button"
+        className="now-playing-cover"
+        onClick={onOpenCoverflow}
+        title="Quick Song Switcher (Ctrl+Shift+↑ or Alt+S)"
+        aria-label="Open 3D Song Switcher"
+        style={{ padding: 0, border: 'none', cursor: 'pointer' }}
+      >
         {meta.coverUrl ? (
           <img src={meta.coverUrl} alt={`${meta.title} cover`} />
         ) : (
@@ -40,7 +49,7 @@ export function NowPlayingCard({
             <Disc3 size={20} strokeWidth={1.5} />
           </div>
         )}
-      </div>
+      </button>
 
       <div className="now-playing-info">
         <div className="now-playing-title" title={meta.title}>

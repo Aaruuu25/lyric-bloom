@@ -945,8 +945,15 @@ export function App() {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'ArrowUp') {
+      const isCoverflowCombo =
+        ((e.ctrlKey || e.metaKey) &&
+          e.shiftKey &&
+          (e.key === 'ArrowUp' || e.code === 'ArrowUp')) ||
+        (e.altKey && e.key.toLowerCase() === 's');
+
+      if (isCoverflowCombo) {
         e.preventDefault();
+        e.stopPropagation();
         setCoverflowOpen((v) => !v);
         return;
       }
@@ -982,8 +989,8 @@ export function App() {
         transitionToSlide(activeSlideRef.current === 0 ? 1 : 0);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [
     studioOpen,
     connectedOpen,
@@ -1318,6 +1325,7 @@ export function App() {
           isPipOpen={isPipOpen}
           onToggleFavorite={handleToggleActiveFavorite}
           onTogglePip={handleTogglePip}
+          onOpenCoverflow={() => setCoverflowOpen(true)}
           onShareClick={handleShareActive}
           onEditClick={() => openStudio('files')}
         />
