@@ -25,11 +25,7 @@ async function summonSwitcher() {
         files: ['overlay.js'],
       });
     } catch {
-      // Restricted pages like chrome:// cannot be scripted; focus Lyric Bloom tab as fallback
-      if (lbTab && lbTab.id) {
-        await chrome.tabs.update(lbTab.id, { active: true });
-        chrome.tabs.sendMessage(lbTab.id, { type: 'TOGGLE_IN_APP_COVERFLOW' });
-      }
+      // Restricted pages like chrome:// or extension pages cannot be scripted; stay on current tab
     }
   }
 }
