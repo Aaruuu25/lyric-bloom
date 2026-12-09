@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Camera,
   Eye,
   EyeOff,
   FileText,
@@ -51,6 +52,7 @@ interface PlayerControlsProps {
   isRoomConnected: boolean;
   autoPlayMode: 'off' | 'queue' | 'shuffle';
   pureGarden: boolean;
+  mirrorMode: boolean;
   sleepMinutesLeft: number | null;
   isRecording: boolean;
   recordingSec: number;
@@ -60,6 +62,7 @@ interface PlayerControlsProps {
   onToggleFullscreen: () => void;
   onToggleReducedMotion: () => void;
   onTogglePureGarden: () => void;
+  onToggleMirrorMode: () => void;
   onToggleRecord: () => void;
   onTogglePip: () => void;
   onSetSleepTimer: (minutes: number | null) => void;
@@ -103,6 +106,7 @@ export function PlayerControls({
   isRoomConnected,
   autoPlayMode,
   pureGarden,
+  mirrorMode,
   sleepMinutesLeft,
   isRecording,
   recordingSec,
@@ -112,6 +116,7 @@ export function PlayerControls({
   onToggleFullscreen,
   onToggleReducedMotion,
   onTogglePureGarden,
+  onToggleMirrorMode,
   onToggleRecord,
   onTogglePip,
   onSetSleepTimer,
@@ -367,6 +372,23 @@ export function PlayerControls({
                       ? 'Shuffle'
                       : 'Off'}
                 </span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className={`tools-tile ${mirrorMode ? 'is-active' : ''}`}
+              onClick={() => {
+                setOpenPanel('none');
+                onToggleMirrorMode();
+              }}
+            >
+              <Camera size={16} />
+              <div>
+                <span className="tools-tile-title">
+                  {mirrorMode ? 'Show Flowers' : 'Mirror Mode'}
+                </span>
+                <span className="tools-tile-sub">Sing-along cam (M)</span>
               </div>
             </button>
 

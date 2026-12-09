@@ -15,6 +15,9 @@ const ConnectedModal = lazy(() =>
 const LyricsDrawer = lazy(() =>
   import('./components/LyricsDrawer').then((m) => ({ default: m.LyricsDrawer }))
 );
+const MirrorStage = lazy(() =>
+  import('./components/MirrorStage').then((m) => ({ default: m.MirrorStage }))
+);
 const TrackStudioModal = lazy(() =>
   import('./components/TrackStudioModal').then((m) => ({ default: m.TrackStudioModal }))
 );
@@ -86,6 +89,7 @@ export function App() {
   });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [pureGarden, setPureGarden] = useState(false);
+  const [mirrorMode, setMirrorMode] = useState(false);
   const [sleepEndAt, setSleepEndAt] = useState<number | null>(null);
   const [sleepMinutesLeft, setSleepMinutesLeft] = useState<number | null>(null);
   const [isRecording, setIsRecording] = useState(false);
@@ -637,6 +641,9 @@ export function App() {
         handleSelectLyricPosition(nextPos);
         setToastMsg(nextPos === 'notch' ? 'Top Notch lyrics on' : 'Lower Golden Ribbon on');
         window.setTimeout(() => setToastMsg(null), 2000);
+      } else if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        setMirrorMode((v) => !v);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -878,17 +885,23 @@ export function App() {
         ) : null;
       })()}
       <div className="bg-center-aura" aria-hidden="true" />
-      <FlowerCanvas
-        currentTime={currentTime}
-        duration={duration}
-        isPlaying={isPlaying}
-        hasMedia={Boolean(mediaSource)}
-        theme={activeTheme}
-        flowerId={flowerId}
-        reducedMotion={reducedMotion}
-        sampleBass={sampleBass}
-        burstRef={burstRef}
-      />
+      {mirrorMode ? (
+        <Suspense fallback={null}>
+          <MirrorStage theme={activeTheme} onExitMirror={() => setMirrorMode(false)} />
+        </Suspense>
+      ) : (
+        <FlowerCanvas
+          currentTime={currentTime}
+          duration={duration}
+          isPlaying={isPlaying}
+          hasMedia={Boolean(mediaSource)}
+          theme={activeTheme}
+          flowerId={flowerId}
+          reducedMotion={reducedMotion}
+          sampleBass={sampleBass}
+          burstRef={burstRef}
+        />
+      )}
       <div className="bg-film-grain" aria-hidden="true" />
       <div className="bg-vignette" aria-hidden="true" />
 
@@ -999,6 +1012,7 @@ export function App() {
           isRoomConnected={room.status === 'connected'}
           autoPlayMode={autoPlayMode}
           pureGarden={pureGarden}
+          mirrorMode={mirrorMode}
           sleepMinutesLeft={sleepMinutesLeft}
           isRecording={isRecording}
           recordingSec={recordingSec}
@@ -1008,6 +1022,7 @@ export function App() {
           onToggleFullscreen={toggleFullscreen}
           onToggleReducedMotion={() => setReducedMotion((v) => !v)}
           onTogglePureGarden={() => setPureGarden((v) => !v)}
+          onToggleMirrorMode={() => setMirrorMode((v) => !v)}
           onToggleRecord={handleToggleRecord}
           onTogglePip={handleTogglePip}
           onSetSleepTimer={handleSetSleepTimer}
