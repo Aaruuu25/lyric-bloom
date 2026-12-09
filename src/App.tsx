@@ -95,6 +95,10 @@ export function App() {
   const [mountMirrorSlide, setMountMirrorSlide] = useState(false);
   const [dragOffsetPx, setDragOffsetPx] = useState(0);
   const [isDraggingSlide, setIsDraggingSlide] = useState(false);
+  const [isSlideSettling, setIsSlideSettling] = useState(false);
+  const [stageWidth, setStageWidth] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1280
+  );
   const activeSlideRef = useRef(activeSlide);
   activeSlideRef.current = activeSlide;
   const didDragSlideRef = useRef(false);
@@ -387,17 +391,31 @@ export function App() {
       swipe = null;
     };
 
+    const onResize = () => {
+      setStageWidth(stageEl.clientWidth || window.innerWidth || 1280);
+    };
+    onResize();
+    window.addEventListener('resize', onResize);
+
     stageEl.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', finishSwipe);
     window.addEventListener('pointercancel', finishSwipe);
     return () => {
+      window.removeEventListener('resize', onResize);
       stageEl.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', finishSwipe);
       window.removeEventListener('pointercancel', finishSwipe);
     };
   }, [isAdminRoute, studioOpen, connectedOpen, lyricsOpen]);
+
+  // Brief luminous seam pulse whenever activeSlide changes
+  useEffect(() => {
+    setIsSlideSettling(true);
+    const timer = window.setTimeout(() => setIsSlideSettling(false), 520);
+    return () => window.clearTimeout(timer);
+  }, [activeSlide]);
 
   const handleSetSleepTimer = useCallback((minutes: number | null) => {
     if (minutes === null) {
@@ -1095,42 +1113,83 @@ export function App() {
       })()}
       <div className="bg-center-aura" aria-hidden="true" />
       <div className="stage-slides-viewport">
-        <div
-          className={`stage-slides-track ${isDraggingSlide ? 'is-dragging' : ''}`}
-          style={{
-            transform: `translate3d(calc(-${(activeSlide * 100) / 3}% + ${dragOffsetPx}px), 0, 0)`,
-          }}
-        >
-          <div className="stage-slide">
-            {mountMirrorSlide && (
-              <Suspense fallback={null}>
-                <MirrorStage theme={activeTheme} onExitMirror={() => setActiveSlide(1)} />
-              </Suspense>
-            )}
-          </div>
-          <div className="stage-slide">
-            <FlowerCanvas
-              currentTime={currentTime}
-              duration={duration}
-              isPlaying={isPlaying}
-              hasMedia={Boolean(mediaSource)}
-              theme={activeTheme}
-              flowerId={flowerId}
-              reducedMotion={reducedMotion}
-              sampleBass={sampleBass}
-              burstRef={burstRef}
-            />
-          </div>
-          <div className="stage-slide">
-            <MeteorCanvas
-              currentTime={currentTime}
-              isPlaying={isPlaying}
-              theme={activeTheme}
-              reducedMotion={reducedMotion}
-              sampleBass={sampleBass}
-            />
-          </div>
-        </div>
+        {(() => {
+          const virtualSlide = activeSlide - dragOffsetPx / Math.max(1, stageWidth);
+          const transitionIntensity = isDraggingSlide
+            ? Math.min(1, Math.abs(dragOffsetPx) / Math.max(120, stageWidth * 0.35))
+            : isSlideSettling
+              ? 0.65
+              : 0;
+
+          const getSlideStyle = (index: 0 | 1 | 2): React.CSSProperties => {
+            const dist = index - virtualSlide;
+            const absD = Math.min(1.25, Math.abs(dist));
+            const tx = dist * 88;
+            const scale = reducedMotion ? 1 : 1 - absD * 0.13;
+            const rotY = reducedMotion ? 0 : Math.max(-16, Math.min(16, dist * -13));
+            const opacity = Math.max(0, 1 - absD * 0.78);
+            const blur = reducedMotion ? 0 : absD * 7;
+            return {
+              transform: `translate3d(${tx}%, 0, 0) scale(${scale}) rotateY(${rotY}deg)`,
+              opacity,
+              filter: blur > 0.15 ? `blur(${blur.toFixed(2)}px)` : 'none',
+              zIndex: Math.round((1.25 - absD) * 10),
+            };
+          };
+
+          return (
+            <>
+              <div
+                className={`stage-slide ${isDraggingSlide ? 'is-dragging' : ''}`}
+                style={getSlideStyle(0)}
+              >
+                {mountMirrorSlide && (
+                  <Suspense fallback={null}>
+                    <MirrorStage theme={activeTheme} onExitMirror={() => setActiveSlide(1)} />
+                  </Suspense>
+                )}
+              </div>
+              <div
+                className={`stage-slide ${isDraggingSlide ? 'is-dragging' : ''}`}
+                style={getSlideStyle(1)}
+              >
+                <FlowerCanvas
+                  currentTime={currentTime}
+                  duration={duration}
+                  isPlaying={isPlaying}
+                  hasMedia={Boolean(mediaSource)}
+                  theme={activeTheme}
+                  flowerId={flowerId}
+                  reducedMotion={reducedMotion}
+                  sampleBass={sampleBass}
+                  burstRef={burstRef}
+                />
+              </div>
+              <div
+                className={`stage-slide ${isDraggingSlide ? 'is-dragging' : ''}`}
+                style={getSlideStyle(2)}
+              >
+                <MeteorCanvas
+                  currentTime={currentTime}
+                  isPlaying={isPlaying}
+                  theme={activeTheme}
+                  reducedMotion={reducedMotion}
+                  sampleBass={sampleBass}
+                />
+              </div>
+              {!reducedMotion && (
+                <div
+                  className="stage-slide-light-seam"
+                  aria-hidden="true"
+                  style={{
+                    opacity: transitionIntensity * 0.55,
+                    background: `radial-gradient(ellipse 32% 72% at 50% 50%, ${activeTheme.auraRgba} 0%, ${activeTheme.swatch}24 45%, transparent 78%)`,
+                  }}
+                />
+              )}
+            </>
+          );
+        })()}
       </div>
       <div className="bg-film-grain" aria-hidden="true" />
       <div className="bg-vignette" aria-hidden="true" />
