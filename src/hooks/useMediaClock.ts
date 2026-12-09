@@ -102,6 +102,7 @@ export function useMediaClock(
   const ytReadyRef = useRef(false);
   const pendingYtVideoRef = useRef<string | null>(null);
   const wantPlayRef = useRef(false);
+  const volumeRef = useRef(1);
 
   const rafRef = useRef<number | null>(null);
   const lastYtRawRef = useRef(0);
@@ -133,6 +134,7 @@ export function useMediaClock(
       if (audioSrc) {
         ytPlayerRef.current?.pauseVideo?.();
         audio.src = audioSrc;
+        audio.volume = volumeRef.current;
         audio.load();
       } else {
         audio.pause();
@@ -148,7 +150,7 @@ export function useMediaClock(
       if (ytReadyRef.current && ytPlayerRef.current) {
         ytPlayerRef.current.loadVideoById(ytVideoId);
         ytPlayerRef.current.unMute?.();
-        ytPlayerRef.current.setVolume?.(100);
+        ytPlayerRef.current.setVolume?.(Math.round(volumeRef.current * 100));
         ytPlayerRef.current.playVideo();
       }
 
@@ -195,7 +197,7 @@ export function useMediaClock(
               ytPlayerRef.current?.loadVideoById(targetId);
             }
             ytPlayerRef.current?.unMute?.();
-            ytPlayerRef.current?.setVolume?.(100);
+            ytPlayerRef.current?.setVolume?.(Math.round(volumeRef.current * 100));
             if (wantPlayRef.current) {
               ytPlayerRef.current?.playVideo();
             }
@@ -376,7 +378,7 @@ export function useMediaClock(
     if (sourceType === 'youtube') {
       wantPlayRef.current = true;
       ytPlayerRef.current?.unMute?.();
-      ytPlayerRef.current?.setVolume?.(100);
+      ytPlayerRef.current?.setVolume?.(Math.round(volumeRef.current * 100));
       ytPlayerRef.current?.playVideo();
       return;
     }
@@ -430,6 +432,7 @@ export function useMediaClock(
   const setVolume = useCallback(
     (vol: number) => {
       const clamped = Math.max(0, Math.min(1, vol));
+      volumeRef.current = clamped;
       if (audioRef.current) {
         audioRef.current.volume = clamped;
       }

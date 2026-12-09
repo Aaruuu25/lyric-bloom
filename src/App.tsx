@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SkipForward, X } from 'lucide-react';
+import { SkipForward, Volume1, Volume2, VolumeX, X } from 'lucide-react';
 import { FlowerCanvas } from './components/FlowerCanvas';
 import { type LyricPosition, LyricStage } from './components/LyricStage';
 import { NowPlayingCard } from './components/NowPlayingCard';
@@ -97,6 +97,22 @@ export function App() {
   const [isPipOpen, setIsPipOpen] = useState(false);
   const [autoPlayMode, setAutoPlayMode] = useState<'off' | 'queue' | 'shuffle'>('queue');
   const [upNextDismissed, setUpNextDismissed] = useState(false);
+  const [volume, setVolumeState] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem('lyric-bloom:volume');
+      if (saved !== null) {
+        const parsed = Number(saved);
+        if (Number.isFinite(parsed)) return Math.max(0, Math.min(1, parsed));
+      }
+    } catch {
+      // ignore
+    }
+    return 1;
+  });
+  const [volumeHudVisible, setVolumeHudVisible] = useState(false);
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
+  const volumeHudTimerRef = useRef<number | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [library, setLibrary] = useState<{ favorites: SavedSong[]; recents24h: SavedSong[] }>(() =>
     getLibrary()
@@ -161,7 +177,7 @@ export function App() {
   useEffect(() => {
     if (!sleepEndAt) {
       setSleepMinutesLeft(null);
-      setVolume(1);
+      setVolume(volumeRef.current);
       return;
     }
 
@@ -169,7 +185,7 @@ export function App() {
       const remainingMs = sleepEndAt - Date.now();
       if (remainingMs <= 0) {
         pause();
-        setVolume(1);
+        setVolume(volumeRef.current);
         setSleepEndAt(null);
         setSleepMinutesLeft(null);
         setToastMsg('Sleep timer ended');
@@ -179,9 +195,9 @@ export function App() {
 
       setSleepMinutesLeft(Math.max(1, Math.ceil(remainingMs / 60000)));
       if (remainingMs <= 10000) {
-        setVolume(remainingMs / 10000);
+        setVolume(volumeRef.current * (remainingMs / 10000));
       } else {
-        setVolume(1);
+        setVolume(volumeRef.current);
       }
     };
 
@@ -189,6 +205,72 @@ export function App() {
     const id = window.setInterval(tickSleep, 500);
     return () => window.clearInterval(id);
   }, [sleepEndAt, pause, setVolume]);
+
+  // Scroll up/down on stage to adjust playback volume
+  useEffect(() => {
+    const stageEl = stageRef.current;
+    if (!stageEl || isAdminRoute) return;
+
+    const isScrollableTarget = (target: EventTarget | null): boolean => {
+      let node = target as HTMLElement | null;
+      while (node && node !== stageEl) {
+        const tag = node.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+        if (
+          node.classList.contains('popover-panel') ||
+          node.classList.contains('studio-modal') ||
+          node.classList.contains('lyrics-drawer') ||
+          node.classList.contains('connected-modal')
+        ) {
+          return true;
+        }
+        const style = window.getComputedStyle(node);
+        if (
+          (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
+          node.scrollHeight > node.clientHeight + 2
+        ) {
+          return true;
+        }
+        node = node.parentElement;
+      }
+      return false;
+    };
+
+    const handleWheel = (e: WheelEvent) => {
+      if (studioOpen || connectedOpen || lyricsOpen) return;
+      if (isScrollableTarget(e.target)) return;
+      if (Math.abs(e.deltaY) < 0.5) return;
+
+      e.preventDefault();
+      const delta = Math.max(-0.1, Math.min(0.1, -e.deltaY * 0.0005));
+      const next = Math.max(0, Math.min(1, Number((volumeRef.current + delta).toFixed(3))));
+      volumeRef.current = next;
+      setVolumeState(next);
+      setVolume(next);
+      try {
+        localStorage.setItem('lyric-bloom:volume', String(next));
+      } catch {
+        // ignore
+      }
+
+      setVolumeHudVisible(true);
+      if (volumeHudTimerRef.current !== null) {
+        window.clearTimeout(volumeHudTimerRef.current);
+      }
+      volumeHudTimerRef.current = window.setTimeout(() => {
+        setVolumeHudVisible(false);
+        volumeHudTimerRef.current = null;
+      }, 1400);
+    };
+
+    stageEl.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      stageEl.removeEventListener('wheel', handleWheel);
+      if (volumeHudTimerRef.current !== null) {
+        window.clearTimeout(volumeHudTimerRef.current);
+      }
+    };
+  }, [isAdminRoute, studioOpen, connectedOpen, lyricsOpen, setVolume]);
 
   const handleSetSleepTimer = useCallback((minutes: number | null) => {
     if (minutes === null) {
@@ -1078,6 +1160,27 @@ export function App() {
             </button>
           </div>
         )}
+
+      {volumeHudVisible && (
+        <div className="volume-hud" role="status" aria-live="polite">
+          <span className="volume-hud-icon" aria-hidden="true">
+            {volume === 0 ? (
+              <VolumeX size={16} />
+            ) : volume < 0.5 ? (
+              <Volume1 size={16} />
+            ) : (
+              <Volume2 size={16} />
+            )}
+          </span>
+          <div className="volume-hud-track" aria-hidden="true">
+            <div
+              className="volume-hud-fill"
+              style={{ width: `${Math.round(volume * 100)}%` }}
+            />
+          </div>
+          <span className="volume-hud-pct">{Math.round(volume * 100)}%</span>
+        </div>
+      )}
 
       {toastMsg && (
         <div className="stage-toast" role="status">
