@@ -946,9 +946,7 @@ export function App() {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
       const isCoverflowCombo =
-        ((e.ctrlKey || e.metaKey) &&
-          e.shiftKey &&
-          (e.key === 'ArrowUp' || e.code === 'ArrowUp')) ||
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'z') ||
         (e.altKey && e.key.toLowerCase() === 's');
 
       if (isCoverflowCombo) {

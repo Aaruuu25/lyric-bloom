@@ -216,7 +216,7 @@ export async function openFloatingLyricPip(opts: {
       const switcherBtn = doc.createElement('button');
       switcherBtn.className = 'btn';
       switcherBtn.type = 'button';
-      switcherBtn.title = 'Song Switcher (Ctrl+Shift+↑)';
+      switcherBtn.title = 'Song Switcher (Ctrl+Shift+Z)';
       switcherBtn.textContent = '☰';
 
       const playBtn = doc.createElement('button');
@@ -324,9 +324,7 @@ export async function openFloatingLyricPip(opts: {
         'keydown',
         (e: KeyboardEvent) => {
           const isCombo =
-            ((e.ctrlKey || e.metaKey) &&
-              e.shiftKey &&
-              (e.key === 'ArrowUp' || e.code === 'ArrowUp')) ||
+            ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'z') ||
             (e.altKey && e.key.toLowerCase() === 's');
           if (isCombo) {
             e.preventDefault();

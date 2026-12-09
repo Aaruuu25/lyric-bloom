@@ -38,7 +38,7 @@ export function NowPlayingCard({
         type="button"
         className="now-playing-cover"
         onClick={onOpenCoverflow}
-        title="Quick Song Switcher (Ctrl+Shift+↑ or Alt+S)"
+        title="Quick Song Switcher (Ctrl+Shift+Z or Alt+S)"
         aria-label="Open 3D Song Switcher"
         style={{ padding: 0, border: 'none', cursor: 'pointer' }}
       >

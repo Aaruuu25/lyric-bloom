@@ -11,13 +11,13 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "Lyric Bloom Song Switcher (Ctrl+Shift+Up)"
+    "default_title": "Lyric Bloom Song Switcher (Ctrl+Shift+Z)"
   },
   "commands": {
     "toggle-coverflow": {
       "suggested_key": {
-        "default": "Ctrl+Shift+Up",
-        "mac": "Command+Shift+Up"
+        "default": "Ctrl+Shift+Z",
+        "mac": "Command+Shift+Z"
       },
       "description": "Open 3D Coverflow Song Switcher on any tab"
     }
