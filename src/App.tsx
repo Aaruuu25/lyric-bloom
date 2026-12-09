@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SkipForward, Volume1, Volume2, VolumeX, X } from 'lucide-react';
 import { FlowerCanvas } from './components/FlowerCanvas';
+import { MeteorCanvas } from './components/MeteorCanvas';
 import { type LyricPosition, LyricStage } from './components/LyricStage';
 import { NowPlayingCard } from './components/NowPlayingCard';
 import { PlayerControls } from './components/PlayerControls';
@@ -89,12 +90,13 @@ export function App() {
   });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [pureGarden, setPureGarden] = useState(false);
-  const [mirrorMode, setMirrorMode] = useState(false);
+  const [activeSlide, setActiveSlide] = useState<0 | 1 | 2>(0);
+  const mirrorMode = activeSlide === 2;
   const [mountMirrorSlide, setMountMirrorSlide] = useState(false);
   const [dragOffsetPx, setDragOffsetPx] = useState(0);
   const [isDraggingSlide, setIsDraggingSlide] = useState(false);
-  const mirrorModeRef = useRef(mirrorMode);
-  mirrorModeRef.current = mirrorMode;
+  const activeSlideRef = useRef(activeSlide);
+  activeSlideRef.current = activeSlide;
   const didDragSlideRef = useRef(false);
   const [sleepEndAt, setSleepEndAt] = useState<number | null>(null);
   const [sleepMinutesLeft, setSleepMinutesLeft] = useState<number | null>(null);
@@ -278,7 +280,7 @@ export function App() {
     };
   }, [isAdminRoute, studioOpen, connectedOpen, lyricsOpen, setVolume]);
 
-  // Keep MirrorStage mounted while active or during slide transition, unmount after sliding back to Flower
+  // Keep MirrorStage mounted while active or during slide transition, unmount after sliding away
   useEffect(() => {
     if (mirrorMode) {
       setMountMirrorSlide(true);
@@ -291,7 +293,7 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [mirrorMode, isDraggingSlide, dragOffsetPx]);
 
-  // Horizontal swipe/drag between Flower slide (0) and Mirror slide (1)
+  // Horizontal swipe/drag between Flower (0), Meteor Shower (1), and Mirror (2)
   useEffect(() => {
     const stageEl = stageRef.current;
     if (!stageEl || isAdminRoute) return;
@@ -347,12 +349,13 @@ export function App() {
       }
 
       const vw = stageEl.clientWidth || window.innerWidth || 1;
+      const slide = activeSlideRef.current;
       let offset = 0;
-      if (!mirrorModeRef.current) {
-        offset = dx < 0 ? Math.max(-vw, dx) : Math.min(32, dx * 0.18);
-        if (offset < -4) setMountMirrorSlide(true);
+      if (dx < 0) {
+        offset = slide < 2 ? Math.max(-vw, dx) : Math.max(-32, dx * 0.18);
+        if (slide === 1 && offset < -4) setMountMirrorSlide(true);
       } else {
-        offset = dx > 0 ? Math.min(vw, dx) : Math.max(-32, dx * 0.18);
+        offset = slide > 0 ? Math.min(vw, dx) : Math.min(32, dx * 0.18);
       }
 
       swipe.currentOffset = offset;
@@ -367,11 +370,12 @@ export function App() {
         const offset = swipe.currentOffset;
         const velocity = offset / elapsed;
         const threshold = Math.max(70, vw * 0.22);
+        const slide = activeSlideRef.current;
 
-        if (!mirrorModeRef.current && (offset < -threshold || velocity < -0.38)) {
-          setMirrorMode(true);
-        } else if (mirrorModeRef.current && (offset > threshold || velocity > 0.38)) {
-          setMirrorMode(false);
+        if ((offset < -threshold || velocity < -0.38) && slide < 2) {
+          setActiveSlide((slide + 1) as 0 | 1 | 2);
+        } else if ((offset > threshold || velocity > 0.38) && slide > 0) {
+          setActiveSlide((slide - 1) as 0 | 1 | 2);
         }
 
         setIsDraggingSlide(false);
@@ -848,7 +852,7 @@ export function App() {
         window.setTimeout(() => setToastMsg(null), 2000);
       } else if (e.key === 'm' || e.key === 'M') {
         e.preventDefault();
-        setMirrorMode((v) => !v);
+        setActiveSlide((s) => (s === 2 ? 0 : 2));
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -1094,7 +1098,7 @@ export function App() {
         <div
           className={`stage-slides-track ${isDraggingSlide ? 'is-dragging' : ''}`}
           style={{
-            transform: `translate3d(calc(${mirrorMode ? '-50%' : '0%'} + ${dragOffsetPx}px), 0, 0)`,
+            transform: `translate3d(calc(-${(activeSlide * 100) / 3}% + ${dragOffsetPx}px), 0, 0)`,
           }}
         >
           <div className="stage-slide">
@@ -1111,9 +1115,18 @@ export function App() {
             />
           </div>
           <div className="stage-slide">
+            <MeteorCanvas
+              currentTime={currentTime}
+              isPlaying={isPlaying}
+              theme={activeTheme}
+              reducedMotion={reducedMotion}
+              sampleBass={sampleBass}
+            />
+          </div>
+          <div className="stage-slide">
             {mountMirrorSlide && (
               <Suspense fallback={null}>
-                <MirrorStage theme={activeTheme} onExitMirror={() => setMirrorMode(false)} />
+                <MirrorStage theme={activeTheme} onExitMirror={() => setActiveSlide(0)} />
               </Suspense>
             )}
           </div>
@@ -1213,26 +1226,34 @@ export function App() {
         </section>
       )}
 
-      {/* Bottom-left slide indicator dots (Flowers / Sing-Along Mirror) */}
+      {/* Bottom-left slide indicator dots (Flowers / Meteor Shower / Sing-Along Mirror) */}
       <nav
         className={`stage-slide-dots ${controlsVisible ? 'is-visible' : 'is-idle'}`}
         aria-label="Stage view slides"
       >
         <button
           type="button"
-          className={`stage-slide-dot ${!mirrorMode ? 'is-active' : ''}`}
-          onClick={() => setMirrorMode(false)}
+          className={`stage-slide-dot ${activeSlide === 0 ? 'is-active' : ''}`}
+          onClick={() => setActiveSlide(0)}
           aria-label="Flower view"
-          aria-pressed={!mirrorMode}
-          title="Flowers (swipe right)"
+          aria-pressed={activeSlide === 0}
+          title="Flowers"
         />
         <button
           type="button"
-          className={`stage-slide-dot ${mirrorMode ? 'is-active' : ''}`}
-          onClick={() => setMirrorMode(true)}
+          className={`stage-slide-dot ${activeSlide === 1 ? 'is-active' : ''}`}
+          onClick={() => setActiveSlide(1)}
+          aria-label="Meteor shower view"
+          aria-pressed={activeSlide === 1}
+          title="Meteor Shower"
+        />
+        <button
+          type="button"
+          className={`stage-slide-dot ${activeSlide === 2 ? 'is-active' : ''}`}
+          onClick={() => setActiveSlide(2)}
           aria-label="Sing-Along Mirror view"
-          aria-pressed={mirrorMode}
-          title="Sing-Along Mirror (swipe left)"
+          aria-pressed={activeSlide === 2}
+          title="Sing-Along Mirror"
         />
       </nav>
 
@@ -1266,7 +1287,7 @@ export function App() {
           onToggleFullscreen={toggleFullscreen}
           onToggleReducedMotion={() => setReducedMotion((v) => !v)}
           onTogglePureGarden={() => setPureGarden((v) => !v)}
-          onToggleMirrorMode={() => setMirrorMode((v) => !v)}
+          onToggleMirrorMode={() => setActiveSlide((s) => (s === 2 ? 0 : 2))}
           onToggleRecord={handleToggleRecord}
           onTogglePip={handleTogglePip}
           onSetSleepTimer={handleSetSleepTimer}
