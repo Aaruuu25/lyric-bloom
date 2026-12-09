@@ -91,16 +91,16 @@ export function App() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [pureGarden, setPureGarden] = useState(false);
   const [activeSlide, setActiveSlide] = useState<0 | 1 | 2>(1);
-  const mirrorMode = activeSlide === 0;
+  const [targetSlide, setTargetSlide] = useState<0 | 1 | 2 | null>(null);
+  const [revealOriginX, setRevealOriginX] = useState<0 | 100>(100);
+  const [revealProgress, setRevealProgress] = useState(0);
+  const mirrorMode = activeSlide === 0 || targetSlide === 0;
+  const displayedDotSlide = targetSlide !== null ? targetSlide : activeSlide;
   const [mountMirrorSlide, setMountMirrorSlide] = useState(false);
-  const [dragOffsetPx, setDragOffsetPx] = useState(0);
   const [isDraggingSlide, setIsDraggingSlide] = useState(false);
-  const [isSlideSettling, setIsSlideSettling] = useState(false);
-  const [stageWidth, setStageWidth] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth : 1280
-  );
   const activeSlideRef = useRef(activeSlide);
   activeSlideRef.current = activeSlide;
+  const portalTimerRef = useRef<number | null>(null);
   const didDragSlideRef = useRef(false);
   const [sleepEndAt, setSleepEndAt] = useState<number | null>(null);
   const [sleepMinutesLeft, setSleepMinutesLeft] = useState<number | null>(null);
@@ -284,20 +284,69 @@ export function App() {
     };
   }, [isAdminRoute, studioOpen, connectedOpen, lyricsOpen, setVolume]);
 
-  // Keep MirrorStage mounted while active or during slide transition, unmount after sliding away
+  // Keep MirrorStage mounted while active or during portal transition, unmount after closing
   useEffect(() => {
     if (mirrorMode) {
       setMountMirrorSlide(true);
       return;
     }
-    if (isDraggingSlide || dragOffsetPx !== 0) return;
+    if (isDraggingSlide || targetSlide !== null) return;
     const timer = window.setTimeout(() => {
       setMountMirrorSlide(false);
-    }, 400);
+    }, 450);
     return () => window.clearTimeout(timer);
-  }, [mirrorMode, isDraggingSlide, dragOffsetPx]);
+  }, [mirrorMode, isDraggingSlide, targetSlide]);
 
-  // Horizontal swipe/drag between Flower (0), Meteor Shower (1), and Mirror (2)
+  const transitionToSlide = useCallback(
+    (nextSlide: 0 | 1 | 2, fromProgress = 0) => {
+      if (portalTimerRef.current !== null) {
+        window.clearTimeout(portalTimerRef.current);
+        portalTimerRef.current = null;
+      }
+      const current = activeSlideRef.current;
+      if (nextSlide === current && fromProgress === 0) {
+        setTargetSlide(null);
+        setRevealProgress(0);
+        return;
+      }
+      if (reducedMotion) {
+        setTargetSlide(null);
+        setRevealProgress(0);
+        setActiveSlide(nextSlide);
+        return;
+      }
+      if (nextSlide === 0) setMountMirrorSlide(true);
+      setRevealOriginX(nextSlide > current ? 100 : 0);
+      setTargetSlide(nextSlide);
+      setRevealProgress(fromProgress);
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          setRevealProgress(1);
+        });
+      });
+      portalTimerRef.current = window.setTimeout(() => {
+        setActiveSlide(nextSlide);
+        setTargetSlide(null);
+        setRevealProgress(0);
+        portalTimerRef.current = null;
+      }, 620);
+    },
+    [reducedMotion]
+  );
+
+  const cancelPortalTransition = useCallback(() => {
+    if (portalTimerRef.current !== null) {
+      window.clearTimeout(portalTimerRef.current);
+      portalTimerRef.current = null;
+    }
+    setRevealProgress(0);
+    portalTimerRef.current = window.setTimeout(() => {
+      setTargetSlide(null);
+      portalTimerRef.current = null;
+    }, 480);
+  }, []);
+
+  // Horizontal swipe/drag to open Luminous Portal between Mirror (0), Flowers (1), and Meteors (2)
   useEffect(() => {
     const stageEl = stageRef.current;
     if (!stageEl || isAdminRoute) return;
@@ -309,7 +358,9 @@ export function App() {
       startAt: number;
       active: boolean;
       cancelled: boolean;
-      currentOffset: number;
+      progress: number;
+      nextSlide: 0 | 1 | 2 | null;
+      dx: number;
     } | null = null;
 
     const onPointerDown = (e: PointerEvent) => {
@@ -325,6 +376,11 @@ export function App() {
         return;
       }
 
+      if (portalTimerRef.current !== null) {
+        window.clearTimeout(portalTimerRef.current);
+        portalTimerRef.current = null;
+      }
+
       swipe = {
         pointerId: e.pointerId,
         startX: e.clientX,
@@ -332,7 +388,9 @@ export function App() {
         startAt: performance.now(),
         active: false,
         cancelled: false,
-        currentOffset: 0,
+        progress: 0,
+        nextSlide: null,
+        dx: 0,
       };
     };
 
@@ -354,36 +412,44 @@ export function App() {
 
       const vw = stageEl.clientWidth || window.innerWidth || 1;
       const slide = activeSlideRef.current;
-      let offset = 0;
-      if (dx < 0) {
-        offset = slide < 2 ? Math.max(-vw, dx) : Math.max(-32, dx * 0.18);
-      } else {
-        offset = slide > 0 ? Math.min(vw, dx) : Math.min(32, dx * 0.18);
-        if (slide === 1 && offset > 4) setMountMirrorSlide(true);
+      let nextSlide: 0 | 1 | 2 | null = null;
+      let progress = 0;
+
+      if (dx < 0 && slide < 2) {
+        nextSlide = (slide + 1) as 0 | 1 | 2;
+        progress = Math.min(1, Math.abs(dx) / (vw * 0.72));
+        setRevealOriginX(100);
+      } else if (dx > 0 && slide > 0) {
+        nextSlide = (slide - 1) as 0 | 1 | 2;
+        progress = Math.min(1, dx / (vw * 0.72));
+        setRevealOriginX(0);
+        if (nextSlide === 0) setMountMirrorSlide(true);
       }
 
-      swipe.currentOffset = offset;
-      setDragOffsetPx(offset);
+      swipe.dx = dx;
+      swipe.nextSlide = nextSlide;
+      swipe.progress = progress;
+      setTargetSlide(nextSlide);
+      setRevealProgress(progress);
     };
 
     const finishSwipe = (e: PointerEvent) => {
       if (!swipe || e.pointerId !== swipe.pointerId) return;
       if (swipe.active) {
-        const vw = stageEl.clientWidth || window.innerWidth || 1;
         const elapsed = Math.max(16, performance.now() - swipe.startAt);
-        const offset = swipe.currentOffset;
-        const velocity = offset / elapsed;
-        const threshold = Math.max(70, vw * 0.22);
-        const slide = activeSlideRef.current;
+        const velocity = swipe.dx / elapsed;
+        const { nextSlide, progress } = swipe;
+        setIsDraggingSlide(false);
 
-        if ((offset < -threshold || velocity < -0.38) && slide < 2) {
-          setActiveSlide((slide + 1) as 0 | 1 | 2);
-        } else if ((offset > threshold || velocity > 0.38) && slide > 0) {
-          setActiveSlide((slide - 1) as 0 | 1 | 2);
+        if (nextSlide !== null && (progress > 0.24 || Math.abs(velocity) > 0.42)) {
+          transitionToSlide(nextSlide, progress);
+        } else if (nextSlide !== null) {
+          cancelPortalTransition();
+        } else {
+          setTargetSlide(null);
+          setRevealProgress(0);
         }
 
-        setIsDraggingSlide(false);
-        setDragOffsetPx(0);
         window.setTimeout(() => {
           didDragSlideRef.current = false;
         }, 60);
@@ -391,31 +457,24 @@ export function App() {
       swipe = null;
     };
 
-    const onResize = () => {
-      setStageWidth(stageEl.clientWidth || window.innerWidth || 1280);
-    };
-    onResize();
-    window.addEventListener('resize', onResize);
-
     stageEl.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', finishSwipe);
     window.addEventListener('pointercancel', finishSwipe);
     return () => {
-      window.removeEventListener('resize', onResize);
       stageEl.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', finishSwipe);
       window.removeEventListener('pointercancel', finishSwipe);
     };
-  }, [isAdminRoute, studioOpen, connectedOpen, lyricsOpen]);
-
-  // Brief luminous seam pulse whenever activeSlide changes
-  useEffect(() => {
-    setIsSlideSettling(true);
-    const timer = window.setTimeout(() => setIsSlideSettling(false), 520);
-    return () => window.clearTimeout(timer);
-  }, [activeSlide]);
+  }, [
+    isAdminRoute,
+    studioOpen,
+    connectedOpen,
+    lyricsOpen,
+    transitionToSlide,
+    cancelPortalTransition,
+  ]);
 
   const handleSetSleepTimer = useCallback((minutes: number | null) => {
     if (minutes === null) {
@@ -870,7 +929,7 @@ export function App() {
         window.setTimeout(() => setToastMsg(null), 2000);
       } else if (e.key === 'm' || e.key === 'M') {
         e.preventDefault();
-        setActiveSlide((s) => (s === 0 ? 1 : 0));
+        transitionToSlide(activeSlideRef.current === 0 ? 1 : 0);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -1114,44 +1173,72 @@ export function App() {
       <div className="bg-center-aura" aria-hidden="true" />
       <div className="stage-slides-viewport">
         {(() => {
-          const virtualSlide = activeSlide - dragOffsetPx / Math.max(1, stageWidth);
-          const transitionIntensity = isDraggingSlide
-            ? Math.min(1, Math.abs(dragOffsetPx) / Math.max(120, stageWidth * 0.35))
-            : isSlideSettling
-              ? 0.65
-              : 0;
+          const getPortalSlideStyle = (index: 0 | 1 | 2): React.CSSProperties => {
+            if (targetSlide === null) {
+              if (index === activeSlide) {
+                return {
+                  zIndex: 5,
+                  opacity: 1,
+                  clipPath: 'circle(150% at 50% 50%)',
+                  transform: 'scale(1)',
+                };
+              }
+              return {
+                zIndex: 1,
+                opacity: 0,
+                pointerEvents: 'none',
+                clipPath: 'circle(0% at 50% 50%)',
+                transform: 'scale(1)',
+              };
+            }
 
-          const getSlideStyle = (index: 0 | 1 | 2): React.CSSProperties => {
-            const dist = index - virtualSlide;
-            const absD = Math.min(1.25, Math.abs(dist));
-            const tx = dist * 88;
-            const scale = reducedMotion ? 1 : 1 - absD * 0.13;
-            const rotY = reducedMotion ? 0 : Math.max(-16, Math.min(16, dist * -13));
-            const opacity = Math.max(0, 1 - absD * 0.78);
-            const blur = reducedMotion ? 0 : absD * 7;
+            if (index === targetSlide) {
+              const r = (revealProgress * 145).toFixed(2);
+              const s = reducedMotion ? 1 : 1.05 - revealProgress * 0.05;
+              return {
+                zIndex: 8,
+                opacity: Math.min(1, 0.35 + revealProgress * 0.65),
+                clipPath: `circle(${r}% at ${revealOriginX}% 50%)`,
+                transform: `scale(${s.toFixed(4)})`,
+              };
+            }
+
+            if (index === activeSlide) {
+              const s = reducedMotion ? 1 : 1 - revealProgress * 0.045;
+              return {
+                zIndex: 4,
+                opacity: Math.max(0.25, 1 - revealProgress * 0.6),
+                clipPath: 'circle(150% at 50% 50%)',
+                transform: `scale(${s.toFixed(4)})`,
+              };
+            }
+
             return {
-              transform: `translate3d(${tx}%, 0, 0) scale(${scale}) rotateY(${rotY}deg)`,
-              opacity,
-              filter: blur > 0.15 ? `blur(${blur.toFixed(2)}px)` : 'none',
-              zIndex: Math.round((1.25 - absD) * 10),
+              zIndex: 1,
+              opacity: 0,
+              pointerEvents: 'none',
+              clipPath: 'circle(0% at 50% 50%)',
+              transform: 'scale(1)',
             };
           };
+
+          const rimRadius = revealProgress * 145;
 
           return (
             <>
               <div
                 className={`stage-slide ${isDraggingSlide ? 'is-dragging' : ''}`}
-                style={getSlideStyle(0)}
+                style={getPortalSlideStyle(0)}
               >
                 {mountMirrorSlide && (
                   <Suspense fallback={null}>
-                    <MirrorStage theme={activeTheme} onExitMirror={() => setActiveSlide(1)} />
+                    <MirrorStage theme={activeTheme} onExitMirror={() => transitionToSlide(1)} />
                   </Suspense>
                 )}
               </div>
               <div
                 className={`stage-slide ${isDraggingSlide ? 'is-dragging' : ''}`}
-                style={getSlideStyle(1)}
+                style={getPortalSlideStyle(1)}
               >
                 <FlowerCanvas
                   currentTime={currentTime}
@@ -1167,7 +1254,7 @@ export function App() {
               </div>
               <div
                 className={`stage-slide ${isDraggingSlide ? 'is-dragging' : ''}`}
-                style={getSlideStyle(2)}
+                style={getPortalSlideStyle(2)}
               >
                 <MeteorCanvas
                   currentTime={currentTime}
@@ -1177,13 +1264,18 @@ export function App() {
                   sampleBass={sampleBass}
                 />
               </div>
-              {!reducedMotion && (
+              {!reducedMotion && targetSlide !== null && (
                 <div
-                  className="stage-slide-light-seam"
+                  className={`stage-portal-rim ${isDraggingSlide ? 'is-dragging' : ''}`}
                   aria-hidden="true"
                   style={{
-                    opacity: transitionIntensity * 0.55,
-                    background: `radial-gradient(ellipse 32% 72% at 50% 50%, ${activeTheme.auraRgba} 0%, ${activeTheme.swatch}24 45%, transparent 78%)`,
+                    opacity: Math.sin(Math.min(1, revealProgress) * Math.PI) * 0.9,
+                    background: `radial-gradient(circle at ${revealOriginX}% 50%, transparent ${Math.max(
+                      0,
+                      rimRadius - 7
+                    ).toFixed(1)}%, ${activeTheme.auraRgba} ${rimRadius.toFixed(1)}%, ${activeTheme.swatch}66 ${(
+                      rimRadius + 1.5
+                    ).toFixed(1)}%, transparent ${(rimRadius + 10).toFixed(1)}%)`,
                   }}
                 />
               )}
@@ -1292,26 +1384,26 @@ export function App() {
       >
         <button
           type="button"
-          className={`stage-slide-dot ${activeSlide === 0 ? 'is-active' : ''}`}
-          onClick={() => setActiveSlide(0)}
+          className={`stage-slide-dot ${displayedDotSlide === 0 ? 'is-active' : ''}`}
+          onClick={() => transitionToSlide(0)}
           aria-label="Sing-Along Mirror view"
-          aria-pressed={activeSlide === 0}
+          aria-pressed={displayedDotSlide === 0}
           title="Sing-Along Mirror"
         />
         <button
           type="button"
-          className={`stage-slide-dot ${activeSlide === 1 ? 'is-active' : ''}`}
-          onClick={() => setActiveSlide(1)}
+          className={`stage-slide-dot ${displayedDotSlide === 1 ? 'is-active' : ''}`}
+          onClick={() => transitionToSlide(1)}
           aria-label="Flower view"
-          aria-pressed={activeSlide === 1}
+          aria-pressed={displayedDotSlide === 1}
           title="Flowers"
         />
         <button
           type="button"
-          className={`stage-slide-dot ${activeSlide === 2 ? 'is-active' : ''}`}
-          onClick={() => setActiveSlide(2)}
+          className={`stage-slide-dot ${displayedDotSlide === 2 ? 'is-active' : ''}`}
+          onClick={() => transitionToSlide(2)}
           aria-label="Meteor shower view"
-          aria-pressed={activeSlide === 2}
+          aria-pressed={displayedDotSlide === 2}
           title="Meteor Shower"
         />
       </nav>
@@ -1346,7 +1438,7 @@ export function App() {
           onToggleFullscreen={toggleFullscreen}
           onToggleReducedMotion={() => setReducedMotion((v) => !v)}
           onTogglePureGarden={() => setPureGarden((v) => !v)}
-          onToggleMirrorMode={() => setActiveSlide((s) => (s === 0 ? 1 : 0))}
+          onToggleMirrorMode={() => transitionToSlide(activeSlide === 0 ? 1 : 0)}
           onToggleRecord={handleToggleRecord}
           onTogglePip={handleTogglePip}
           onSetSleepTimer={handleSetSleepTimer}
