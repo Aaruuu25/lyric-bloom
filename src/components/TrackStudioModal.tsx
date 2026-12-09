@@ -146,6 +146,7 @@ export function TrackStudioModal({
   // Spotify state
   const [spotifyClientIdInput, setSpotifyClientIdInput] = useState(() => getSpotifyClientId());
   const [spotifyConnected, setSpotifyConnected] = useState(() => isSpotifyConnected());
+  const [spotifyCopiedUri, setSpotifyCopiedUri] = useState(false);
   const [spotifyQuery, setSpotifyQuery] = useState('');
   const [spotifyFeed, setSpotifyFeed] = useState<'search' | 'liked' | 'recent'>('liked');
   const [spotifyResults, setSpotifyResults] = useState<SpotifyTrackItem[]>([]);
@@ -545,10 +546,12 @@ export function TrackStudioModal({
             type="button"
             role="tab"
             aria-selected={tab === 'spotify'}
-            className={`studio-tab ${tab === 'spotify' ? 'is-active' : ''}`}
+            className={`studio-tab studio-tab-spotify ${tab === 'spotify' ? 'is-active' : ''}`}
             onClick={() => setTab('spotify')}
           >
-            <Music size={14} />
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 1.5C6.2 1.5 1.5 6.2 1.5 12S6.2 22.5 12 22.5 22.5 17.8 22.5 12 17.8 1.5 12 1.5zm4.8 15.1c-.2.3-.6.4-.9.2-2.5-1.5-5.6-1.9-9.3-1-.4.1-.7-.2-.8-.5-.1-.4.2-.7.5-.8 4.1-.9 7.5-.5 10.3 1.2.3.2.4.6.2.9zm1.3-2.9c-.2.4-.7.5-1.1.3-2.9-1.8-7.2-2.3-10.6-1.2-.4.1-.9-.1-1-.5-.1-.4.1-.9.5-1 3.9-1.2 8.7-.6 12 1.4.4.2.5.7.2 1zm.1-3c-3.4-2-9.1-2.2-12.4-1.2-.5.2-1.1-.1-1.2-.7-.2-.5.1-1.1.7-1.2 3.8-1.1 10-.9 14 1.4.5.3.6.9.4 1.4-.3.5-.9.6-1.5.3z" />
+            </svg>
             <span>Spotify</span>
           </button>
           <button
@@ -696,43 +699,77 @@ export function TrackStudioModal({
         ) : tab === 'spotify' ? (
           <div className="studio-body">
             {!spotifyConnected ? (
-              <div className="library-section">
-                <div className="field">
-                  <label htmlFor="spotify-client-id">Spotify App Client ID</label>
-                  <input
-                    id="spotify-client-id"
-                    type="text"
-                    value={spotifyClientIdInput}
-                    onChange={(e) => setSpotifyClientIdInput(e.target.value)}
-                    placeholder="Paste Client ID from developer.spotify.com/dashboard"
-                  />
+              <div className="spotify-hero-card">
+                <div className="spotify-hero-head">
+                  <div className="spotify-badge-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M12 1.5C6.2 1.5 1.5 6.2 1.5 12S6.2 22.5 12 22.5 22.5 17.8 22.5 12 17.8 1.5 12 1.5zm4.8 15.1c-.2.3-.6.4-.9.2-2.5-1.5-5.6-1.9-9.3-1-.4.1-.7-.2-.8-.5-.1-.4.2-.7.5-.8 4.1-.9 7.5-.5 10.3 1.2.3.2.4.6.2.9zm1.3-2.9c-.2.4-.7.5-1.1.3-2.9-1.8-7.2-2.3-10.6-1.2-.4.1-.9-.1-1-.5-.1-.4.1-.9.5-1 3.9-1.2 8.7-.6 12 1.4.4.2.5.7.2 1zm.1-3c-3.4-2-9.1-2.2-12.4-1.2-.5.2-1.1-.1-1.2-.7-.2-.5.1-1.1.7-1.2 3.8-1.1 10-.9 14 1.4.5.3.6.9.4 1.4-.3.5-.9.6-1.5.3z" />
+                    </svg>
+                  </div>
+                  <div>
+                    <h3 className="spotify-hero-title">Listen with Spotify</h3>
+                    <p className="spotify-hero-sub">
+                      Stream your Liked Songs, Recently Played &amp; catalog with blooming lyrics.
+                    </p>
+                  </div>
                 </div>
-                <p className="field-hint">
-                  Add Redirect URI <code>{getSpotifyRedirectUri()}</code> in your Spotify app settings.
-                  Premium plays directly via Spotify SDK; Free accounts auto-play synced audio.
-                </p>
+
+                <div className="spotify-input-group">
+                  <label htmlFor="spotify-client-id">Spotify Client ID</label>
+                  <div className="spotify-connect-row">
+                    <input
+                      id="spotify-client-id"
+                      type="text"
+                      value={spotifyClientIdInput}
+                      onChange={(e) => setSpotifyClientIdInput(e.target.value)}
+                      placeholder="Paste Client ID from Spotify Developer Dashboard…"
+                    />
+                    <button
+                      type="button"
+                      className="spotify-connect-btn"
+                      onClick={() => {
+                        setSpotifyError(null);
+                        startSpotifyLogin(spotifyClientIdInput).catch((err) => {
+                          setSpotifyError(
+                            err instanceof Error ? err.message : 'Could not start Spotify login.'
+                          );
+                        });
+                      }}
+                    >
+                      Connect
+                    </button>
+                  </div>
+                </div>
+
                 {spotifyError && <p className="yt-error">{spotifyError}</p>}
-                <div className="studio-actions">
+
+                <div className="spotify-uri-bar">
+                  <span className="spotify-uri-label">Redirect URI</span>
+                  <span className="spotify-uri-val" title={getSpotifyRedirectUri()}>
+                    {getSpotifyRedirectUri()}
+                  </span>
                   <button
                     type="button"
-                    className="studio-btn-primary"
+                    className="spotify-uri-copy"
                     onClick={() => {
-                      setSpotifyError(null);
-                      startSpotifyLogin(spotifyClientIdInput).catch((err) => {
-                        setSpotifyError(
-                          err instanceof Error ? err.message : 'Could not start Spotify login.'
-                        );
-                      });
+                      navigator.clipboard?.writeText(getSpotifyRedirectUri()).catch(() => {});
+                      setSpotifyCopiedUri(true);
+                      window.setTimeout(() => setSpotifyCopiedUri(false), 1800);
                     }}
                   >
-                    Connect Spotify
+                    {spotifyCopiedUri ? <Check size={12} /> : null}
+                    <span>{spotifyCopiedUri ? 'Copied' : 'Copy'}</span>
                   </button>
                 </div>
+
+                <p className="spotify-footnote">
+                  Premium plays natively via Spotify Web Playback SDK; Free accounts auto-play synced audio.
+                </p>
               </div>
             ) : (
               <>
                 <form className="yt-search-form" onSubmit={handleSpotifySearch}>
-                  <div className="yt-search-input-wrap">
+                  <div className="yt-search-input-wrap spotify-search-wrap">
                     <Search size={16} className="yt-search-icon" />
                     <input
                       type="text"
@@ -744,37 +781,42 @@ export function TrackStudioModal({
                   </div>
                   <button
                     type="submit"
-                    className="studio-btn-primary"
+                    className="spotify-connect-btn"
                     disabled={spotifyLoading || !spotifyQuery.trim()}
                   >
                     {spotifyLoading ? <Loader2 size={15} className="spin" /> : 'Search'}
                   </button>
                 </form>
 
-                <div className="library-collections" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <div className="spotify-status-bar">
+                  <div className="spotify-status-pill">
+                    <span className="spotify-dot" aria-hidden="true" />
+                    <span>Spotify</span>
+                  </div>
+                  <div className="spotify-feed-pills">
+                    <button
+                      type="button"
+                      className={`spotify-pill ${spotifyFeed === 'liked' ? 'is-active' : ''}`}
+                      onClick={() => loadSpotifyFeed('liked')}
+                    >
+                      Liked Songs
+                    </button>
+                    <button
+                      type="button"
+                      className={`spotify-pill ${spotifyFeed === 'recent' ? 'is-active' : ''}`}
+                      onClick={() => loadSpotifyFeed('recent')}
+                    >
+                      Recently Played
+                    </button>
+                  </div>
                   <button
                     type="button"
-                    className={`collection-chip ${spotifyFeed === 'liked' ? 'is-active' : ''}`}
-                    onClick={() => loadSpotifyFeed('liked')}
-                  >
-                    Liked Songs
-                  </button>
-                  <button
-                    type="button"
-                    className={`collection-chip ${spotifyFeed === 'recent' ? 'is-active' : ''}`}
-                    onClick={() => loadSpotifyFeed('recent')}
-                  >
-                    Recently Played
-                  </button>
-                  <button
-                    type="button"
-                    className="collection-chip"
+                    className="spotify-disconnect-btn"
                     onClick={() => {
                       disconnectSpotify();
                       setSpotifyConnected(false);
                       setSpotifyResults([]);
                     }}
-                    style={{ marginLeft: 'auto' }}
                   >
                     Disconnect
                   </button>
@@ -789,17 +831,16 @@ export function TrackStudioModal({
                       <button
                         key={track.id}
                         type="button"
-                        className="yt-card"
+                        className="yt-card spotify-track-card"
                         onClick={() => handlePickSpotifyTrack(track)}
                         disabled={Boolean(loadingSpotifyId)}
                       >
-                        <div className="yt-thumb-wrap">
+                        <div className="spotify-thumb-wrap">
                           {track.coverUrl ? (
                             <img src={track.coverUrl} alt="" loading="lazy" />
                           ) : (
-                            <div className="yt-thumb-wrap" />
+                            <Music size={18} />
                           )}
-                          <span className="yt-duration">{track.durationText}</span>
                         </div>
                         <div className="yt-card-info">
                           <div className="yt-card-title">{track.name}</div>
@@ -808,7 +849,8 @@ export function TrackStudioModal({
                             {track.album ? ` • ${track.album}` : ''}
                           </div>
                         </div>
-                        <div className="yt-card-action">
+                        <span className="spotify-track-dur">{track.durationText}</span>
+                        <div className="yt-card-action spotify-play-action">
                           {isLoading ? <Loader2 size={16} className="spin" /> : <Play size={16} />}
                         </div>
                       </button>
