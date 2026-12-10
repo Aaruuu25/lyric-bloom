@@ -37,9 +37,43 @@ function postToTab(msg) {
   window.postMessage(msg, window.location.origin);
 }
 
+let popupWindowId = null;
+
+async function openFloatingPopup() {
+  if (popupWindowId !== null) {
+    try {
+      await chrome.windows.remove(popupWindowId);
+      popupWindowId = null;
+      return;
+    } catch {
+      popupWindowId = null;
+    }
+  }
+  const win = await chrome.windows.create({
+    url: chrome.runtime.getURL('popup.html'),
+    type: 'popup',
+    width: 720,
+    height: 430,
+    focused: true,
+  });
+  popupWindowId = win.id ?? null;
+}
+
+chrome.windows.onRemoved.addListener((id) => {
+  if (id === popupWindowId) popupWindowId = null;
+});
+
 async function summonSwitcher() {
+  const lastWin = await chrome.windows.getLastFocused().catch(() => null);
   const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const lbTab = await findLyricBloomTab();
+
+  // If Chrome is NOT the focused OS app (e.g. user pressed Global Ctrl+Shift+Z from VS Code / Game / Desktop),
+  // open our standalone floating popup window right on top!
+  if (!lastWin || !lastWin.focused) {
+    await openFloatingPopup();
+    return;
+  }
 
   if (activeTab && lbTab && activeTab.id === lbTab.id) {
     try {
@@ -62,8 +96,11 @@ async function summonSwitcher() {
         files: ['overlay.js'],
       });
     } catch {
-      // Restricted pages like chrome://newtab block script injection
+      // Restricted pages like chrome://newtab or Chrome Web Store -> open floating popup instead!
+      await openFloatingPopup();
     }
+  } else {
+    await openFloatingPopup();
   }
 }
 
