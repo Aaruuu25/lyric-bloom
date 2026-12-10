@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Camera,
+  Download,
   Eye,
   EyeOff,
   FileText,
@@ -356,6 +357,21 @@ export function PlayerControls({
                 <span className="tools-tile-sub">Upload / Tap-Along</span>
               </div>
             </button>
+
+            <a
+              className="tools-tile"
+              href="https://github.com/Aaruuu25/lyric-bloom/releases/latest"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setOpenPanel('none')}
+              style={{ textDecoration: 'none' }}
+            >
+              <Download size={16} />
+              <div>
+                <span className="tools-tile-title">Desktop App</span>
+                <span className="tools-tile-sub">Global Ctrl+Shift+Z (.exe)</span>
+              </div>
+            </a>
 
             <button
               type="button"
