@@ -1,0 +1,38 @@
+{
+  "name": "lyric-bloom-desktop",
+  "version": "1.0.0",
+  "description": "Lyric Bloom Desktop App with native OS-global Ctrl+Shift+Z Song Switcher",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win",
+    "build:mac": "electron-builder --mac"
+  },
+  "build": {
+    "appId": "app.lyricbloom.desktop",
+    "productName": "Lyric Bloom",
+    "directories": {
+      "output": "dist-app"
+    },
+    "files": [
+      "main.cjs",
+      "switcher.html",
+      "preload.cjs"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "../public/icon-512.png"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "../public/icon-512.png"
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  }
+}
