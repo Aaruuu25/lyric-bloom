@@ -25,7 +25,6 @@ const MirrorStage = lazy(() =>
 const TrackStudioModal = lazy(() =>
   import('./components/TrackStudioModal').then((m) => ({ default: m.TrackStudioModal }))
 );
-import { useAmbientSanctuary } from './hooks/useAmbientSanctuary';
 import { useBassAnalyser } from './hooks/useBassAnalyser';
 import { type TrackSnapshotPayload, useConnectedRoom } from './hooks/useConnectedRoom';
 import { useIdleVisibility } from './hooks/useIdleVisibility';
@@ -179,29 +178,6 @@ export function App() {
 
   const controlsVisible = useIdleVisibility(isPlaying, studioOpen || connectedOpen || lyricsOpen, 3000);
   const { sampleBass } = useBassAnalyser(audioRef, mediaSource?.type ?? null, isPlaying);
-  const {
-    soundscape,
-    setSoundscape,
-    ambientVolume,
-    setAmbientVolume,
-    breatheMode,
-    setBreatheMode,
-  } = useAmbientSanctuary();
-
-  const [breathePhase, setBreathePhase] = useState<'Breathe in' | 'Hold' | 'Exhale'>('Breathe in');
-  useEffect(() => {
-    if (!breatheMode) return;
-    const start = performance.now();
-    const updatePhase = () => {
-      const t = ((performance.now() - start) / 1000) % 14;
-      if (t < 4) setBreathePhase('Breathe in');
-      else if (t < 8) setBreathePhase('Hold');
-      else setBreathePhase('Exhale');
-    };
-    updatePhase();
-    const id = window.setInterval(updatePhase, 250);
-    return () => window.clearInterval(id);
-  }, [breatheMode]);
 
   const activeVideoId = mediaSource?.type === 'youtube' ? mediaSource.videoId : null;
   const activeVideoIdRef = useRef<string | null>(activeVideoId);
@@ -1466,20 +1442,6 @@ export function App() {
         </section>
       )}
 
-      {/* Guided Breathing Halo (Sanctuary mode) */}
-      {breatheMode && (
-        <div className="breathe-halo-wrap" aria-hidden="true">
-          <div
-            className="breathe-halo-ring"
-            style={{
-              borderColor: `${activeTheme.swatch}66`,
-              boxShadow: `0 0 42px ${activeTheme.auraRgba}, inset 0 0 28px ${activeTheme.auraRgba}`,
-            }}
-          />
-          <span className="breathe-halo-label">{breathePhase}</span>
-        </div>
-      )}
-
       {/* Bottom-left slide indicator dots (Mirror / Flowers Home / Meteor Shower) */}
       <nav
         className={`stage-slide-dots ${controlsVisible ? 'is-visible' : 'is-idle'}`}
@@ -1536,12 +1498,6 @@ export function App() {
           isRecording={isRecording}
           recordingSec={recordingSec}
           isPipOpen={isPipOpen}
-          soundscape={soundscape}
-          ambientVolume={ambientVolume}
-          breatheMode={breatheMode}
-          onSelectSoundscape={setSoundscape}
-          onChangeAmbientVolume={setAmbientVolume}
-          onToggleBreatheMode={() => setBreatheMode((b) => !b)}
           onTogglePlay={handleUserTogglePlay}
           onSeek={handleUserSeek}
           onToggleFullscreen={toggleFullscreen}

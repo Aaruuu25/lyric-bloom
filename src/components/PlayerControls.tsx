@@ -22,9 +22,7 @@ import {
   Square,
   Video,
   Wand2,
-  Wind,
 } from 'lucide-react';
-import { SOUNDSCAPES, type SoundscapeId } from '../hooks/useAmbientSanctuary';
 import {
   FLOWER_SPECIES,
   type FlowerSpeciesId,
@@ -59,12 +57,6 @@ interface PlayerControlsProps {
   isRecording: boolean;
   recordingSec: number;
   isPipOpen: boolean;
-  soundscape: SoundscapeId;
-  ambientVolume: number;
-  breatheMode: boolean;
-  onSelectSoundscape: (id: SoundscapeId) => void;
-  onChangeAmbientVolume: (vol: number) => void;
-  onToggleBreatheMode: () => void;
   onTogglePlay: () => void;
   onSeek: (time: number) => void;
   onToggleFullscreen: () => void;
@@ -119,12 +111,6 @@ export function PlayerControls({
   isRecording,
   recordingSec,
   isPipOpen,
-  soundscape,
-  ambientVolume,
-  breatheMode,
-  onSelectSoundscape,
-  onChangeAmbientVolume,
-  onToggleBreatheMode,
   onTogglePlay,
   onSeek,
   onToggleFullscreen,
@@ -148,14 +134,14 @@ export function PlayerControls({
   onOpenSearch,
   onOpenStudio,
 }: PlayerControlsProps) {
-  const [openPanel, setOpenPanel] = useState<'none' | 'garden' | 'tools' | 'sanctuary'>('none');
+  const [openPanel, setOpenPanel] = useState<'none' | 'garden' | 'tools'>('none');
 
   const maxDur = duration > 0 ? duration : 1;
   const pct = Math.min(100, Math.max(0, (currentTime / maxDur) * 100));
   const activeSwatch = themeId === 'custom' ? customColor : MOOD_THEMES[themeId].swatch;
   const activeThemeLabel = themeId === 'custom' ? 'Custom' : MOOD_THEMES[themeId].label;
 
-  const togglePanel = (panel: 'garden' | 'tools' | 'sanctuary') => {
+  const togglePanel = (panel: 'garden' | 'tools') => {
     setOpenPanel((prev) => (prev === panel ? 'none' : panel));
   };
 
@@ -165,72 +151,6 @@ export function PlayerControls({
       role="region"
       aria-label="Playback controls"
     >
-      {openPanel === 'sanctuary' && (
-        <div className="garden-popover sanctuary-popover" role="dialog" aria-label="Sanctuary ambient soundscapes">
-          <div className="garden-popover-header">
-            <span>Ambient Sanctuary</span>
-            <button
-              type="button"
-              className="garden-close-btn"
-              onClick={() => setOpenPanel('none')}
-            >
-              Done
-            </button>
-          </div>
-
-          <div className="garden-flower-grid">
-            <button
-              type="button"
-              className={`garden-flower-pill ${soundscape === 'off' ? 'is-active' : ''}`}
-              onClick={() => onSelectSoundscape('off')}
-            >
-              <span className="garden-flower-name">Silent</span>
-              <span className="garden-flower-tag">Off</span>
-            </button>
-            {SOUNDSCAPES.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                className={`garden-flower-pill ${soundscape === s.id ? 'is-active' : ''}`}
-                onClick={() => onSelectSoundscape(s.id)}
-              >
-                <span className="garden-flower-name">{s.label}</span>
-                <span className="garden-flower-tag">{s.tag}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="tools-sync-row">
-            <span>Sound Volume</span>
-            <input
-              type="range"
-              min={0.05}
-              max={1}
-              step={0.05}
-              value={ambientVolume}
-              onChange={(e) => onChangeAmbientVolume(parseFloat(e.target.value))}
-              aria-label="Ambient soundscape volume"
-              style={{ width: 130, accentColor: '#f9df9f' }}
-            />
-          </div>
-
-          <button
-            type="button"
-            className={`tools-tile ${breatheMode ? 'is-active' : ''}`}
-            onClick={onToggleBreatheMode}
-            style={{ width: '100%' }}
-          >
-            <Wind size={16} />
-            <div>
-              <span className="tools-tile-title">
-                Guided Breathing {breatheMode ? '• On' : ''}
-              </span>
-              <span className="tools-tile-sub">Calm 4-4-6 inhale, hold &amp; exhale halo</span>
-            </div>
-          </button>
-        </div>
-      )}
-
       {openPanel === 'garden' && (
         <div className="garden-popover" role="dialog" aria-label="Flower and mood selector">
           <div className="garden-popover-header">
@@ -630,18 +550,6 @@ export function PlayerControls({
           title="Search YouTube"
         >
           <Search size={16} />
-        </button>
-
-        <button
-          type="button"
-          className={`ctrl-btn ${
-            openPanel === 'sanctuary' || soundscape !== 'off' || breatheMode ? 'is-active' : ''
-          }`}
-          onClick={() => togglePanel('sanctuary')}
-          aria-label="Ambient Sanctuary and Guided Breathing"
-          title="Sanctuary (Rain, Breeze, Lo-Fi & Breathing)"
-        >
-          <Wind size={16} />
         </button>
 
         <button
