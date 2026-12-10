@@ -478,16 +478,6 @@ export function TrackStudioModal({
           <button
             type="button"
             role="tab"
-            aria-selected={tab === 'playlists'}
-            className={`studio-tab ${tab === 'playlists' ? 'is-active' : ''}`}
-            onClick={() => setTab('playlists')}
-          >
-            <ListMusic size={14} />
-            <span>Playlists</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
             aria-selected={tab === 'library'}
             className={`studio-tab ${tab === 'library' ? 'is-active' : ''}`}
             onClick={() => setTab('library')}
@@ -512,6 +502,16 @@ export function TrackStudioModal({
             onClick={() => setTab('tap')}
           >
             Tap-Along
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'playlists'}
+            className={`studio-tab ${tab === 'playlists' ? 'is-active' : ''}`}
+            onClick={() => setTab('playlists')}
+          >
+            <ListMusic size={14} />
+            <span>Playlists</span>
           </button>
         </div>
 
@@ -681,17 +681,18 @@ export function TrackStudioModal({
 
                 return (
                   <>
-                    <div className="lib-collection-bar">
+                    <div className="lib-collections-bar">
                       {playlists.map((pl) => (
                         <button
                           key={pl.id}
                           type="button"
-                          className={`lib-collection-pill ${
+                          className={`yt-alt-chip ${
                             activePl.id === pl.id ? 'is-active' : ''
                           }`}
                           onClick={() => setSelectedPlaylistId(pl.id)}
                         >
-                          {pl.name} ({pl.videoIds.length})
+                          <span>{pl.name}</span>
+                          <span className="yt-alt-badge">{pl.videoIds.length}</span>
                         </button>
                       ))}
                     </div>
