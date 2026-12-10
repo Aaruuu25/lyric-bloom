@@ -382,6 +382,9 @@ export function TrackStudioModal({
   const handleCoverChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (draftCover && draftCover.startsWith('blob:')) {
+      URL.revokeObjectURL(draftCover);
+    }
     const url = URL.createObjectURL(file);
     setDraftCover(url);
   };

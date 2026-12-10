@@ -186,7 +186,11 @@ export function App() {
     setVolume,
   } = useMediaClock(mediaSource, () => onTrackEndedRef.current());
 
-  const controlsVisible = useIdleVisibility(isPlaying, studioOpen || connectedOpen || lyricsOpen, 3000);
+  const controlsVisible = useIdleVisibility(
+    isPlaying,
+    studioOpen || connectedOpen || lyricsOpen || coverflowOpen,
+    3000
+  );
   const { sampleBass } = useBassAnalyser(audioRef, mediaSource?.type ?? null, isPlaying);
 
   const activeVideoId = mediaSource?.type === 'youtube' ? mediaSource.videoId : null;
@@ -288,6 +292,8 @@ export function App() {
         const tag = node.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
         if (
+          node.classList.contains('garden-popover') ||
+          node.classList.contains('tools-popover') ||
           node.classList.contains('popover-panel') ||
           node.classList.contains('studio-modal') ||
           node.classList.contains('lyrics-drawer') ||
@@ -1055,6 +1061,7 @@ export function App() {
     fallbackQueue: YouTubeSearchResult[] = []
   ) => {
     ytFallbackQueueRef.current = fallbackQueue;
+    setActivePlaylistId(null);
     setMediaSource({ type: 'youtube', videoId });
     setMeta(newMeta);
     setLrcText(newLrcText);
@@ -1090,7 +1097,10 @@ export function App() {
     window.setTimeout(() => room.broadcastTrackChange(), 50);
   };
 
-  const handlePlaySavedSong = (song: SavedSong) => {
+  const handlePlaySavedSong = (song: SavedSong, fromPlaylistId?: string) => {
+    if (!fromPlaylistId) {
+      setActivePlaylistId(null);
+    }
     setMediaSource({ type: 'youtube', videoId: song.videoId });
     setMeta(song.meta);
     setLrcText(song.lrcText);
@@ -1725,7 +1735,7 @@ export function App() {
               const first = pl.videoIds.map((id) => songMap.get(id)).find(Boolean);
               if (!first) return;
               setActivePlaylistId(playlistId);
-              handlePlaySavedSong(first);
+              handlePlaySavedSong(first, playlistId);
               setToastMsg(`Playing playlist: ${pl.name}`);
               window.setTimeout(() => setToastMsg(null), 2400);
             }}

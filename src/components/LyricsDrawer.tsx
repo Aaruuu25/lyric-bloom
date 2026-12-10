@@ -124,28 +124,30 @@ export function LyricsDrawer({
           )}
         </div>
 
-        <div className="lyrics-drawer-footer">
-          <span>Sync Offset</span>
-          <div className="studio-offset-controls">
-            <button
-              type="button"
-              className="studio-btn-ghost"
-              onClick={() => onNudgeOffset(-0.5)}
-            >
-              -0.5s
-            </button>
-            <span className="studio-offset-val">
-              {offsetSec > 0 ? `+${offsetSec.toFixed(1)}s` : `${offsetSec.toFixed(1)}s`}
-            </span>
-            <button
-              type="button"
-              className="studio-btn-ghost"
-              onClick={() => onNudgeOffset(0.5)}
-            >
-              +0.5s
-            </button>
+        {lines.length > 0 && (
+          <div className="lyrics-drawer-footer">
+            <span>Sync Offset</span>
+            <div className="studio-offset-controls">
+              <button
+                type="button"
+                className="studio-btn-ghost"
+                onClick={() => onNudgeOffset(-0.5)}
+              >
+                -0.5s
+              </button>
+              <span className="studio-offset-val">
+                {offsetSec > 0 ? `+${offsetSec.toFixed(1)}s` : `${offsetSec.toFixed(1)}s`}
+              </span>
+              <button
+                type="button"
+                className="studio-btn-ghost"
+                onClick={() => onNudgeOffset(0.5)}
+              >
+                +0.5s
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </aside>
     </div>
   );
