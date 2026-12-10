@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   Check,
   Clock,
   Download,
   Heart,
   ImagePlus,
+  ListMusic,
   Loader2,
   Music,
   Play,
+  Plus,
   RotateCcw,
   Search,
   Trash2,
@@ -25,14 +29,16 @@ import {
 } from '../utils/lyricsSearch';
 import { useAuthBridge } from '../utils/authBridge';
 import {
+  type CustomPlaylist,
   DEFAULT_COLLECTIONS,
   exportLibraryJson,
   formatRelativeTime,
+  getAllSavedSongsMap,
   importLibraryJson,
   type SavedSong,
 } from '../utils/songLibrary';
 
-export type StudioTab = 'youtube' | 'library' | 'files' | 'tap';
+export type StudioTab = 'youtube' | 'playlists' | 'library' | 'files' | 'tap';
 
 interface TrackStudioModalProps {
   isOpen: boolean;
@@ -47,6 +53,13 @@ interface TrackStudioModalProps {
   hasMedia: boolean;
   favorites: SavedSong[];
   recents24h: SavedSong[];
+  playlists: CustomPlaylist[];
+  activePlaylistId: string | null;
+  onCreatePlaylist: (name: string) => CustomPlaylist;
+  onDeletePlaylist: (playlistId: string) => void;
+  onToggleSongInPlaylist: (playlistId: string, song: SavedSong) => void;
+  onMoveSongInPlaylist: (playlistId: string, videoId: string, dir: -1 | 1) => void;
+  onPlayPlaylist: (playlistId: string) => void;
   onPlaySavedSong: (song: SavedSong) => void;
   onToggleSavedFavorite: (song: SavedSong) => void;
   onRemoveSavedSong: (id: string) => void;
@@ -92,6 +105,13 @@ export function TrackStudioModal({
   hasMedia,
   favorites,
   recents24h,
+  playlists,
+  activePlaylistId,
+  onCreatePlaylist,
+  onDeletePlaylist,
+  onToggleSongInPlaylist,
+  onMoveSongInPlaylist,
+  onPlayPlaylist,
   onPlaySavedSong,
   onToggleSavedFavorite,
   onRemoveSavedSong,
@@ -122,9 +142,13 @@ export function TrackStudioModal({
   const [lyricMatches, setLyricMatches] = useState<LyricMatch[]>([]);
   const [lyricStatus, setLyricStatus] = useState<string | null>(null);
 
-  // Library filter state
+  // Library & Playlist state
   const [selectedCollection, setSelectedCollection] = useState<string>('All');
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
+  const [newPlaylistName, setNewPlaylistName] = useState('');
+  const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(
+    () => activePlaylistId ?? playlists[0]?.id ?? null
+  );
 
   // Tap-along state
   const [plainLyrics, setPlainLyrics] = useState(
@@ -454,6 +478,16 @@ export function TrackStudioModal({
           <button
             type="button"
             role="tab"
+            aria-selected={tab === 'playlists'}
+            className={`studio-tab ${tab === 'playlists' ? 'is-active' : ''}`}
+            onClick={() => setTab('playlists')}
+          >
+            <ListMusic size={14} />
+            <span>Playlists</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={tab === 'library'}
             className={`studio-tab ${tab === 'library' ? 'is-active' : ''}`}
             onClick={() => setTab('library')}
@@ -592,6 +626,207 @@ export function TrackStudioModal({
                 </button>
               </div>
             </div>
+          </div>
+        ) : tab === 'playlists' ? (
+          <div className="studio-body">
+            <form
+              className="yt-search-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!newPlaylistName.trim()) return;
+                const created = onCreatePlaylist(newPlaylistName.trim());
+                setNewPlaylistName('');
+                setSelectedPlaylistId(created.id);
+              }}
+            >
+              <div className="yt-search-input-wrap">
+                <ListMusic size={16} className="yt-search-icon" />
+                <input
+                  type="text"
+                  value={newPlaylistName}
+                  onChange={(e) => setNewPlaylistName(e.target.value)}
+                  placeholder="Create a new playlist (e.g. Midnight Drive)…"
+                  aria-label="New playlist name"
+                />
+              </div>
+              <button
+                type="submit"
+                className="studio-btn-primary"
+                disabled={!newPlaylistName.trim()}
+              >
+                <Plus size={15} />
+                <span>Create</span>
+              </button>
+            </form>
+
+            {playlists.length === 0 ? (
+              <div className="lib-empty">
+                Create your first playlist above, then add any songs from your Favorites or Recents.
+              </div>
+            ) : (
+              (() => {
+                const activePl =
+                  playlists.find((p) => p.id === selectedPlaylistId) ?? playlists[0];
+                const songMap = getAllSavedSongsMap();
+                const plSongs = activePl.videoIds
+                  .map((id) => songMap.get(id))
+                  .filter((s): s is SavedSong => Boolean(s));
+
+                const poolMap = new Map<string, SavedSong>();
+                for (const s of favorites) poolMap.set(s.videoId, s);
+                for (const s of recents24h) {
+                  if (!poolMap.has(s.videoId)) poolMap.set(s.videoId, s);
+                }
+                const availablePool = [...poolMap.values()];
+
+                return (
+                  <>
+                    <div className="lib-collection-bar">
+                      {playlists.map((pl) => (
+                        <button
+                          key={pl.id}
+                          type="button"
+                          className={`lib-collection-pill ${
+                            activePl.id === pl.id ? 'is-active' : ''
+                          }`}
+                          onClick={() => setSelectedPlaylistId(pl.id)}
+                        >
+                          {pl.name} ({pl.videoIds.length})
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="pl-header-actions">
+                      <button
+                        type="button"
+                        className="studio-btn-primary"
+                        disabled={plSongs.length === 0}
+                        onClick={() => {
+                          onPlayPlaylist(activePl.id);
+                          onClose();
+                        }}
+                      >
+                        <Play size={14} fill="currentColor" />
+                        <span>
+                          {activePlaylistId === activePl.id ? 'Playing Playlist' : 'Play Playlist'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="studio-btn-ghost"
+                        onClick={() => {
+                          onDeletePlaylist(activePl.id);
+                          const next = playlists.find((p) => p.id !== activePl.id);
+                          setSelectedPlaylistId(next?.id ?? null);
+                        }}
+                      >
+                        <Trash2 size={14} />
+                        <span>Delete</span>
+                      </button>
+                    </div>
+
+                    <div className="lib-section">
+                      <div className="yt-section-label">
+                        Tracks in {activePl.name} ({plSongs.length})
+                      </div>
+                      {plSongs.length === 0 ? (
+                        <div className="lib-empty">
+                          No songs in this playlist yet—tap + Add below.
+                        </div>
+                      ) : (
+                        <div className="yt-results-list">
+                          {plSongs.map((song, idx) => (
+                            <div key={`pl-${song.videoId}`} className="lib-row">
+                              <button
+                                type="button"
+                                className="lib-play-btn"
+                                onClick={() => {
+                                  onPlaySavedSong(song);
+                                  onClose();
+                                }}
+                              >
+                                <div className="yt-thumb">
+                                  {song.meta.coverUrl && (
+                                    <img src={song.meta.coverUrl} alt="" loading="lazy" />
+                                  )}
+                                </div>
+                                <div className="yt-result-info">
+                                  <div className="yt-result-title">{song.meta.title}</div>
+                                  <div className="yt-result-channel">{song.meta.artist}</div>
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                className="lib-icon-btn"
+                                disabled={idx === 0}
+                                onClick={() => onMoveSongInPlaylist(activePl.id, song.videoId, -1)}
+                                title="Move up"
+                                aria-label="Move up"
+                              >
+                                <ArrowUp size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                className="lib-icon-btn"
+                                disabled={idx === plSongs.length - 1}
+                                onClick={() => onMoveSongInPlaylist(activePl.id, song.videoId, 1)}
+                                title="Move down"
+                                aria-label="Move down"
+                              >
+                                <ArrowDown size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                className="lib-icon-btn"
+                                onClick={() => onToggleSongInPlaylist(activePl.id, song)}
+                                title="Remove from playlist"
+                                aria-label="Remove from playlist"
+                              >
+                                <X size={14} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {availablePool.length > 0 && (
+                      <div className="lib-section">
+                        <div className="yt-section-label">Add from Your Songs</div>
+                        <div className="yt-results-list">
+                          {availablePool.map((song) => {
+                            const inPl = activePl.videoIds.includes(song.videoId);
+                            return (
+                              <div key={`pool-${song.videoId}`} className="lib-row">
+                                <div className="lib-play-btn" style={{ cursor: 'default' }}>
+                                  <div className="yt-thumb">
+                                    {song.meta.coverUrl && (
+                                      <img src={song.meta.coverUrl} alt="" loading="lazy" />
+                                    )}
+                                  </div>
+                                  <div className="yt-result-info">
+                                    <div className="yt-result-title">{song.meta.title}</div>
+                                    <div className="yt-result-channel">{song.meta.artist}</div>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  className={`pl-add-pill ${inPl ? 'is-added' : ''}`}
+                                  onClick={() => onToggleSongInPlaylist(activePl.id, song)}
+                                >
+                                  {inPl ? <Check size={12} /> : <Plus size={12} />}
+                                  <span>{inPl ? 'Added' : 'Add'}</span>
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                );
+              })()
+            )}
           </div>
         ) : tab === 'library' ? (
           <div className="studio-body">

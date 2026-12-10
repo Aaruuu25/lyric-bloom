@@ -28,7 +28,38 @@ export interface SavedSong {
 export const DEFAULT_COLLECTIONS = ['Midnight', 'Rainy Drive', 'Chill'] as const;
 
 const STORAGE_KEY = 'lyric-bloom:library:v1';
+const PLAYLISTS_KEY = 'lyric-bloom:playlists:v1';
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+
+export interface CustomPlaylist {
+  id: string;
+  name: string;
+  videoIds: string[];
+  createdAt: number;
+}
+
+function readRawPlaylists(): CustomPlaylist[] {
+  try {
+    const raw = localStorage.getItem(PLAYLISTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (p): p is CustomPlaylist =>
+        Boolean(p && typeof p.id === 'string' && typeof p.name === 'string' && Array.isArray(p.videoIds))
+    );
+  } catch {
+    return [];
+  }
+}
+
+function writeRawPlaylists(playlists: CustomPlaylist[]): void {
+  try {
+    localStorage.setItem(PLAYLISTS_KEY, JSON.stringify(playlists));
+  } catch {
+    // ignore
+  }
+}
 
 function readRawLibrary(): SavedSong[] {
   try {
@@ -50,8 +81,9 @@ function writeRawLibrary(items: SavedSong[]): void {
 }
 
 function pruneExpired(items: SavedSong[], now = Date.now()): SavedSong[] {
+  const pinnedIds = new Set(readRawPlaylists().flatMap((p) => p.videoIds));
   return items.filter((item) => {
-    if (item.isFavorite) return true;
+    if (item.isFavorite || pinnedIds.has(item.videoId)) return true;
     return now - item.playedAt <= TWENTY_FOUR_HOURS_MS;
   });
 }
@@ -229,4 +261,66 @@ export function formatRelativeTime(timestamp: number): string {
   if (hrs < 24) return `${hrs}h ago`;
   const days = Math.floor(hrs / 24);
   return `${days}d ago`;
+}
+
+export function getPlaylists(): CustomPlaylist[] {
+  return readRawPlaylists();
+}
+
+export function createPlaylist(name: string): CustomPlaylist {
+  const clean = sanitizeText(name, 48, 'My Playlist');
+  const playlists = readRawPlaylists();
+  const created: CustomPlaylist = {
+    id: `pl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    name: clean,
+    videoIds: [],
+    createdAt: Date.now(),
+  };
+  writeRawPlaylists([created, ...playlists]);
+  return created;
+}
+
+export function deletePlaylist(playlistId: string): void {
+  writeRawPlaylists(readRawPlaylists().filter((p) => p.id !== playlistId));
+}
+
+export function toggleSongInPlaylist(playlistId: string, song: SavedSong): boolean {
+  const playlists = readRawPlaylists();
+  const target = playlists.find((p) => p.id === playlistId);
+  if (!target) return false;
+
+  const exists = target.videoIds.includes(song.videoId);
+  if (exists) {
+    target.videoIds = target.videoIds.filter((id) => id !== song.videoId);
+    writeRawPlaylists(playlists);
+    return false;
+  }
+
+  target.videoIds = [...target.videoIds, song.videoId];
+  writeRawPlaylists(playlists);
+
+  // Ensure song exists in library storage so it persists permanently for the playlist
+  const items = readRawLibrary();
+  if (!items.some((i) => i.videoId === song.videoId)) {
+    writeRawLibrary([song, ...items].slice(0, 60));
+  }
+  return true;
+}
+
+export function moveSongInPlaylist(playlistId: string, videoId: string, dir: -1 | 1): void {
+  const playlists = readRawPlaylists();
+  const target = playlists.find((p) => p.id === playlistId);
+  if (!target) return;
+  const idx = target.videoIds.indexOf(videoId);
+  const nextIdx = idx + dir;
+  if (idx === -1 || nextIdx < 0 || nextIdx >= target.videoIds.length) return;
+  const arr = [...target.videoIds];
+  [arr[idx], arr[nextIdx]] = [arr[nextIdx], arr[idx]];
+  target.videoIds = arr;
+  writeRawPlaylists(playlists);
+}
+
+export function getAllSavedSongsMap(): Map<string, SavedSong> {
+  const items = pruneExpired(readRawLibrary());
+  return new Map(items.map((s) => [s.videoId, s]));
 }

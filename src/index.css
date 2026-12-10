@@ -3024,3 +3024,36 @@ body,
   accent-color: #f9df9f;
   cursor: pointer;
 }
+
+/* Custom Playlists Builder */
+.pl-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pl-add-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--warm-white);
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.pl-add-pill:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.pl-add-pill.is-added {
+  border-color: rgba(249, 223, 159, 0.48);
+  background: rgba(249, 223, 159, 0.15);
+  color: #f9df9f;
+}

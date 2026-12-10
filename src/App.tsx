@@ -45,12 +45,19 @@ import { buildCustomMoodTheme, extractColorFromImage } from './utils/paletteExtr
 import { openFloatingLyricPip, type PipController } from './utils/pipLyrics';
 import { sanitizeHexColor, sanitizeImageUrl } from './utils/sanitize';
 import {
+  createPlaylist,
+  type CustomPlaylist,
+  deletePlaylist,
+  getAllSavedSongsMap,
   getLibrary,
+  getPlaylists,
   isSongFavorite,
+  moveSongInPlaylist,
   recordYouTubePlay,
   removeFromLibrary,
   type SavedSong,
   toggleFavoriteSong,
+  toggleSongInPlaylist,
   updateSavedSongSettings,
 } from './utils/songLibrary';
 
@@ -138,9 +145,12 @@ export function App() {
   const [library, setLibrary] = useState<{ favorites: SavedSong[]; recents24h: SavedSong[] }>(() =>
     getLibrary()
   );
+  const [playlists, setPlaylists] = useState<CustomPlaylist[]>(() => getPlaylists());
+  const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
 
   const refreshLibrary = useCallback(() => {
     setLibrary(getLibrary());
+    setPlaylists(getPlaylists());
   }, []);
 
   const coverflowSongs = useMemo<SavedSong[]>(() => {
@@ -186,6 +196,34 @@ export function App() {
 
   const nextSong = useMemo<SavedSong | null>(() => {
     if (autoPlayMode === 'off') return null;
+
+    if (activePlaylistId) {
+      const pl = playlists.find((p) => p.id === activePlaylistId);
+      if (pl && pl.videoIds.length > 0) {
+        const songMap = getAllSavedSongsMap();
+        const plSongs = pl.videoIds
+          .map((id) => songMap.get(id))
+          .filter((s): s is SavedSong => Boolean(s));
+        if (plSongs.length > 0) {
+          if (autoPlayMode === 'shuffle') {
+            const others = plSongs.filter((s) => s.videoId !== activeVideoId);
+            if (others.length > 0) {
+              const seed = (activeVideoId ?? 'pl')
+                .split('')
+                .reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+              return others[seed % others.length];
+            }
+          }
+          const idx = plSongs.findIndex((s) => s.videoId === activeVideoId);
+          if (idx >= 0 && plSongs.length > 1) {
+            return plSongs[(idx + 1) % plSongs.length];
+          }
+          const firstOther = plSongs.find((s) => s.videoId !== activeVideoId);
+          if (firstOther) return firstOther;
+        }
+      }
+    }
+
     const poolMap = new Map<string, SavedSong>();
     for (const s of library.favorites) poolMap.set(s.videoId, s);
     for (const s of library.recents24h) {
@@ -200,7 +238,7 @@ export function App() {
       return candidates[seed % candidates.length];
     }
     return candidates[0];
-  }, [autoPlayMode, library.favorites, library.recents24h, activeVideoId]);
+  }, [autoPlayMode, activePlaylistId, playlists, library.favorites, library.recents24h, activeVideoId]);
 
   useEffect(() => {
     setUpNextDismissed(false);
@@ -1660,6 +1698,37 @@ export function App() {
             hasMedia={Boolean(mediaSource)}
             favorites={library.favorites}
             recents24h={library.recents24h}
+            playlists={playlists}
+            activePlaylistId={activePlaylistId}
+            onCreatePlaylist={(name) => {
+              const created = createPlaylist(name);
+              refreshLibrary();
+              return created;
+            }}
+            onDeletePlaylist={(playlistId) => {
+              deletePlaylist(playlistId);
+              if (activePlaylistId === playlistId) setActivePlaylistId(null);
+              refreshLibrary();
+            }}
+            onToggleSongInPlaylist={(playlistId, song) => {
+              toggleSongInPlaylist(playlistId, song);
+              refreshLibrary();
+            }}
+            onMoveSongInPlaylist={(playlistId, videoId, dir) => {
+              moveSongInPlaylist(playlistId, videoId, dir);
+              refreshLibrary();
+            }}
+            onPlayPlaylist={(playlistId) => {
+              const pl = playlists.find((p) => p.id === playlistId);
+              if (!pl || pl.videoIds.length === 0) return;
+              const songMap = getAllSavedSongsMap();
+              const first = pl.videoIds.map((id) => songMap.get(id)).find(Boolean);
+              if (!first) return;
+              setActivePlaylistId(playlistId);
+              handlePlaySavedSong(first);
+              setToastMsg(`Playing playlist: ${pl.name}`);
+              window.setTimeout(() => setToastMsg(null), 2400);
+            }}
             onPlaySavedSong={handlePlaySavedSong}
             onToggleSavedFavorite={handleToggleSavedFavorite}
             onRemoveSavedSong={handleRemoveSavedSong}
