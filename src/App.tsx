@@ -174,6 +174,12 @@ export function App() {
   const [resumeIslandVisible, setResumeIslandVisible] = useState(false);
   const [resumeIslandClosing, setResumeIslandClosing] = useState(false);
   const resumeTimerRef = useRef<number | null>(null);
+  const [introState, setIntroState] = useState<'playing' | 'exiting' | 'done'>(() => {
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
+      return 'done';
+    }
+    return 'playing';
+  });
 
   const refreshLibrary = useCallback(() => {
     setLibrary(getLibrary());
@@ -300,13 +306,25 @@ export function App() {
   );
 
   useEffect(() => {
+    if (introState === 'done') return;
+    const exitDelay = reducedMotion ? 120 : 1750;
+    const doneDelay = reducedMotion ? 320 : 2350;
+    const tExit = window.setTimeout(() => setIntroState('exiting'), exitDelay);
+    const tDone = window.setTimeout(() => setIntroState('done'), doneDelay);
+    return () => {
+      window.clearTimeout(tExit);
+      window.clearTimeout(tDone);
+    };
+  }, [introState, reducedMotion]);
+
+  useEffect(() => {
     if (!resumeTarget || isAdminRoute) return;
     const showTimer = window.setTimeout(() => {
       if (!mediaSource) {
         setResumeIslandVisible(true);
         scheduleResumeAutoHide(6500);
       }
-    }, 650);
+    }, 2450);
     return () => {
       window.clearTimeout(showTimer);
       if (resumeTimerRef.current !== null) {
@@ -1723,6 +1741,53 @@ export function App() {
             />
           </div>
           <span className="volume-hud-pct">{Math.round(volume * 100)}%</span>
+        </div>
+      )}
+
+      {introState !== 'done' && (
+        <div
+          className={`intro-splash ${introState === 'exiting' ? 'is-exiting' : ''}`}
+          onClick={() => setIntroState('exiting')}
+          role="presentation"
+        >
+          <div className="intro-aura" aria-hidden="true" />
+          <div className="intro-center">
+            <div className="intro-emblem" aria-hidden="true">
+              <svg viewBox="0 0 64 64" width="64" height="64">
+                <defs>
+                  <linearGradient id="introPetalMain" x1="0%" y1="100%" x2="0%" y2="0%">
+                    <stop offset="0%" stopColor="#b85c79" />
+                    <stop offset="100%" stopColor="#fbe0e6" />
+                  </linearGradient>
+                  <linearGradient id="introPetalSide" x1="0%" y1="100%" x2="0%" y2="0%">
+                    <stop offset="0%" stopColor="#8c3756" />
+                    <stop offset="100%" stopColor="#e8a4b4" />
+                  </linearGradient>
+                </defs>
+                <g transform="translate(32 36)">
+                  <path
+                    className="intro-petal-left"
+                    d="M0,12 C-8,2 -18,-10 -12,-20 C-4,-16 0,-6 0,12 Z"
+                    fill="url(#introPetalSide)"
+                  />
+                  <path
+                    className="intro-petal-right"
+                    d="M0,12 C8,2 18,-10 12,-20 C4,-16 0,-6 0,12 Z"
+                    fill="url(#introPetalSide)"
+                  />
+                  <path
+                    className="intro-petal-center"
+                    d="M0,14 C-10,2 -14,-14 0,-24 C14,-14 10,2 0,14 Z"
+                    fill="url(#introPetalMain)"
+                  />
+                  <circle className="intro-core" cx="0" cy="-2" r="4.2" fill="#f9df9f" />
+                </g>
+              </svg>
+            </div>
+            <h1 className="intro-title">Petal &amp; Verse</h1>
+            <div className="intro-divider" aria-hidden="true" />
+            <p className="intro-sub">Music in living bloom</p>
+          </div>
         </div>
       )}
 

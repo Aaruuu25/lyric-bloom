@@ -3266,3 +3266,210 @@ body,
   background: rgba(255, 255, 255, 0.18);
   color: var(--warm-white);
 }
+
+/* Cinematic App Opening Sequence */
+.intro-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse 80% 65% at 50% 45%, #16182d 0%, #090b16 55%, #04050a 100%);
+  cursor: pointer;
+  transition: opacity 600ms cubic-bezier(0.22, 1, 0.36, 1), transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.intro-splash.is-exiting {
+  opacity: 0;
+  transform: scale(1.04);
+  pointer-events: none;
+}
+
+.intro-aura {
+  position: absolute;
+  width: min(76vw, 460px);
+  height: min(76vw, 460px);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(234, 184, 194, 0.2) 0%,
+    rgba(249, 223, 159, 0.08) 42%,
+    transparent 72%
+  );
+  animation: introAuraPulse 1.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes introAuraPulse {
+  from {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.intro-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 0 24px;
+}
+
+.intro-emblem {
+  margin-bottom: 14px;
+  filter: drop-shadow(0 0 24px rgba(234, 184, 194, 0.38));
+  animation: introEmblemRise 950ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes introEmblemRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.72);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.intro-petal-left {
+  transform-origin: 0px 12px;
+  animation: introUnfurlLeft 1s cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+
+.intro-petal-right {
+  transform-origin: 0px 12px;
+  animation: introUnfurlRight 1s cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+
+.intro-petal-center {
+  transform-origin: 0px 14px;
+  animation: introCenterBloom 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.intro-core {
+  animation: introCoreGlow 850ms ease-out 260ms both;
+}
+
+@keyframes introUnfurlLeft {
+  from {
+    opacity: 0;
+    transform: rotate(-6deg) scale(0.75);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-38deg) scale(1);
+  }
+}
+
+@keyframes introUnfurlRight {
+  from {
+    opacity: 0;
+    transform: rotate(6deg) scale(0.75);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(38deg) scale(1);
+  }
+}
+
+@keyframes introCenterBloom {
+  from {
+    opacity: 0;
+    transform: scaleY(0.55);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes introCoreGlow {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.intro-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(2.1rem, 5vw, 3.1rem);
+  font-weight: 500;
+  color: var(--warm-white);
+  text-shadow: 0 0 28px rgba(249, 223, 159, 0.32);
+  animation: introTitleReveal 950ms cubic-bezier(0.16, 1, 0.3, 1) 280ms both;
+}
+
+@keyframes introTitleReveal {
+  from {
+    opacity: 0;
+    letter-spacing: 0.2em;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    letter-spacing: 0.03em;
+    transform: translateY(0);
+  }
+}
+
+.intro-divider {
+  width: 64px;
+  height: 1px;
+  margin: 12px 0 10px;
+  background: linear-gradient(90deg, transparent, rgba(249, 223, 159, 0.72), transparent);
+  animation: introLineGrow 750ms cubic-bezier(0.16, 1, 0.3, 1) 520ms both;
+}
+
+@keyframes introLineGrow {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+.intro-sub {
+  margin: 0;
+  font-size: 0.76rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(247, 240, 230, 0.62);
+  animation: introSubFade 750ms ease-out 620ms both;
+}
+
+@keyframes introSubFade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.reduced-motion .intro-splash,
+.reduced-motion .intro-aura,
+.reduced-motion .intro-emblem,
+.reduced-motion .intro-petal-left,
+.reduced-motion .intro-petal-right,
+.reduced-motion .intro-petal-center,
+.reduced-motion .intro-core,
+.reduced-motion .intro-title,
+.reduced-motion .intro-divider,
+.reduced-motion .intro-sub {
+  animation: none;
+}
