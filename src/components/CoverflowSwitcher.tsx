@@ -50,6 +50,8 @@ export function CoverflowSwitcher({
 
   const [focusIdx, setFocusIdx] = useState(initialIdx);
   const wheelAccumRef = useRef(0);
+  const swipeStartRef = useRef<{ x: number; y: number; active: boolean } | null>(null);
+  const swipedRef = useRef(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -140,13 +142,53 @@ export function CoverflowSwitcher({
           </div>
         ) : (
           <>
-            <div className="coverflow-fan">
+            <div
+              className="coverflow-fan"
+              onPointerDown={(e) => {
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                swipeStartRef.current = { x: e.clientX, y: e.clientY, active: false };
+                swipedRef.current = false;
+              }}
+              onPointerMove={(e) => {
+                const s = swipeStartRef.current;
+                if (!s) return;
+                const dx = e.clientX - s.x;
+                const dy = e.clientY - s.y;
+                if (!s.active && Math.hypot(dx, dy) > 10) {
+                  if (Math.abs(dx) > Math.abs(dy)) {
+                    s.active = true;
+                  } else {
+                    swipeStartRef.current = null;
+                    return;
+                  }
+                }
+                if (s.active && Math.abs(dx) >= 48) {
+                  const dir = dx < 0 ? 1 : -1;
+                  setFocusIdx((i) => Math.max(0, Math.min(Math.max(0, songs.length - 1), i + dir)));
+                  s.x = e.clientX;
+                  swipedRef.current = true;
+                }
+              }}
+              onPointerUp={() => {
+                swipeStartRef.current = null;
+                if (swipedRef.current) {
+                  window.setTimeout(() => {
+                    swipedRef.current = false;
+                  }, 60);
+                }
+              }}
+              onPointerCancel={() => {
+                swipeStartRef.current = null;
+                swipedRef.current = false;
+              }}
+            >
               {songs.map((song, idx) => {
                 const offset = idx - focusIdx;
                 const absOffset = Math.abs(offset);
                 if (absOffset > 5) return null;
 
-                const tx = offset * 112;
+                const spread = typeof window !== 'undefined' && window.innerWidth < 520 ? 84 : 112;
+                const tx = offset * spread;
                 const tz = -absOffset * 70;
                 const rotY = offset === 0 ? 0 : offset < 0 ? 26 : -26;
                 const scale = offset === 0 ? 1 : Math.max(0.58, 0.88 - absOffset * 0.1);
@@ -168,6 +210,7 @@ export function CoverflowSwitcher({
                       pointerEvents: absOffset <= 4 ? 'auto' : 'none',
                     }}
                     onClick={() => {
+                      if (swipedRef.current) return;
                       if (offset === 0) {
                         onSelectSong(song);
                         onClose();
@@ -285,7 +328,7 @@ export function CoverflowSwitcher({
             </div>
 
             <div className="coverflow-hint">
-              Scroll or ← → • Space play/pause • Enter to switch • Esc to close
+              Swipe, scroll, or ← → • Tap center to play • Esc to close
             </div>
           </>
         )}
