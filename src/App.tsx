@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SkipForward, Volume1, Volume2, VolumeX, X } from 'lucide-react';
+import { Play, SkipForward, Volume1, Volume2, VolumeX, X } from 'lucide-react';
 import { FlowerCanvas } from './components/FlowerCanvas';
 import { MeteorCanvas } from './components/MeteorCanvas';
 import { type LyricPosition, LyricStage } from './components/LyricStage';
@@ -148,6 +148,33 @@ export function App() {
   const [playlists, setPlaylists] = useState<CustomPlaylist[]>(() => getPlaylists());
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
 
+  interface LastSessionSnapshot {
+    playlistId?: string;
+    playlistName?: string;
+    song: SavedSong;
+  }
+
+  const [resumeTarget] = useState<LastSessionSnapshot | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('v') || params.get('room')) return null;
+    try {
+      const raw = localStorage.getItem('lyric-bloom:last-session:v1');
+      if (raw) {
+        const parsed = JSON.parse(raw) as LastSessionSnapshot;
+        if (parsed?.song?.videoId) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    const lib = getLibrary();
+    const fallbackSong = lib.recents24h[0] ?? lib.favorites[0] ?? null;
+    return fallbackSong ? { song: fallbackSong } : null;
+  });
+  const [resumeIslandVisible, setResumeIslandVisible] = useState(false);
+  const [resumeIslandClosing, setResumeIslandClosing] = useState(false);
+  const resumeTimerRef = useRef<number | null>(null);
+
   const refreshLibrary = useCallback(() => {
     setLibrary(getLibrary());
     setPlaylists(getPlaylists());
@@ -247,6 +274,53 @@ export function App() {
   useEffect(() => {
     setUpNextDismissed(false);
   }, [activeVideoId]);
+
+  const dismissResumeIsland = useCallback(() => {
+    if (resumeTimerRef.current !== null) {
+      window.clearTimeout(resumeTimerRef.current);
+      resumeTimerRef.current = null;
+    }
+    setResumeIslandClosing(true);
+    window.setTimeout(() => {
+      setResumeIslandVisible(false);
+      setResumeIslandClosing(false);
+    }, 280);
+  }, []);
+
+  const scheduleResumeAutoHide = useCallback(
+    (delayMs: number) => {
+      if (resumeTimerRef.current !== null) {
+        window.clearTimeout(resumeTimerRef.current);
+      }
+      resumeTimerRef.current = window.setTimeout(() => {
+        dismissResumeIsland();
+      }, delayMs);
+    },
+    [dismissResumeIsland]
+  );
+
+  useEffect(() => {
+    if (!resumeTarget || isAdminRoute) return;
+    const showTimer = window.setTimeout(() => {
+      if (!mediaSource) {
+        setResumeIslandVisible(true);
+        scheduleResumeAutoHide(6500);
+      }
+    }, 650);
+    return () => {
+      window.clearTimeout(showTimer);
+      if (resumeTimerRef.current !== null) {
+        window.clearTimeout(resumeTimerRef.current);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if ((mediaSource || studioOpen) && resumeIslandVisible) {
+      dismissResumeIsland();
+    }
+  }, [mediaSource, studioOpen, resumeIslandVisible, dismissResumeIsland]);
 
   // Sleep timer with 10-second gentle volume fade-out
   useEffect(() => {
@@ -1067,7 +1141,7 @@ export function App() {
     setLrcText(newLrcText);
     setOffsetSec(0);
     setLines(parsedLines);
-    recordYouTubePlay({
+    const saved = recordYouTubePlay({
       videoId,
       meta: newMeta,
       lrcText: newLrcText,
@@ -1075,6 +1149,14 @@ export function App() {
       themeId,
       flowerId,
     });
+    const matched = saved.find((s) => s.videoId === videoId);
+    if (matched) {
+      try {
+        localStorage.setItem('lyric-bloom:last-session:v1', JSON.stringify({ song: matched }));
+      } catch {
+        // ignore
+      }
+    }
     refreshLibrary();
     window.setTimeout(() => room.broadcastTrackChange(), 50);
   };
@@ -1118,6 +1200,21 @@ export function App() {
       themeId: song.themeId,
       flowerId: song.flowerId ?? flowerId,
     });
+    try {
+      const plName = fromPlaylistId
+        ? playlists.find((p) => p.id === fromPlaylistId)?.name
+        : undefined;
+      localStorage.setItem(
+        'lyric-bloom:last-session:v1',
+        JSON.stringify(
+          fromPlaylistId && plName
+            ? { playlistId: fromPlaylistId, playlistName: plName, song }
+            : { song }
+        )
+      );
+    } catch {
+      // ignore
+    }
     refreshLibrary();
     window.setTimeout(() => room.broadcastTrackChange(), 50);
   };
@@ -1626,6 +1723,65 @@ export function App() {
             />
           </div>
           <span className="volume-hud-pct">{Math.round(volume * 100)}%</span>
+        </div>
+      )}
+
+      {resumeIslandVisible && resumeTarget && (
+        <div
+          className={`dynamic-island-resume ${resumeIslandClosing ? 'is-closing' : ''}`}
+          role="region"
+          aria-label="Resume last played"
+          onMouseEnter={() => {
+            if (resumeTimerRef.current !== null) {
+              window.clearTimeout(resumeTimerRef.current);
+              resumeTimerRef.current = null;
+            }
+          }}
+          onMouseLeave={() => {
+            if (!resumeIslandClosing) scheduleResumeAutoHide(2400);
+          }}
+        >
+          <button
+            type="button"
+            className="dynamic-island-main"
+            onClick={() => {
+              if (resumeTarget.playlistId) {
+                setActivePlaylistId(resumeTarget.playlistId);
+                handlePlaySavedSong(resumeTarget.song, resumeTarget.playlistId);
+              } else {
+                handlePlaySavedSong(resumeTarget.song);
+              }
+              dismissResumeIsland();
+            }}
+          >
+            <div className="dynamic-island-art">
+              {sanitizeImageUrl(resumeTarget.song.meta.coverUrl) ? (
+                <img
+                  src={sanitizeImageUrl(resumeTarget.song.meta.coverUrl)!}
+                  alt=""
+                />
+              ) : null}
+            </div>
+            <div className="dynamic-island-text">
+              <span className="dynamic-island-kicker">
+                {resumeTarget.playlistName
+                  ? `Resume • ${resumeTarget.playlistName}`
+                  : 'Resume Last Played'}
+              </span>
+              <span className="dynamic-island-title">{resumeTarget.song.meta.title}</span>
+            </div>
+            <span className="dynamic-island-play" aria-hidden="true">
+              <Play size={13} fill="currentColor" />
+            </span>
+          </button>
+          <button
+            type="button"
+            className="dynamic-island-close"
+            onClick={dismissResumeIsland}
+            aria-label="Dismiss"
+          >
+            <X size={13} />
+          </button>
         </div>
       )}
 
