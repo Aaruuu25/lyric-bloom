@@ -109,10 +109,15 @@ function extractVideosFromYtInitialData(data: unknown): YouTubeItem[] {
   return results;
 }
 
+const SEARCH_TIMEOUT_MS = 4000;
+const SEARCH_CACHE_TTL_MS = 10 * 60_000;
+const SEARCH_CACHE_MAX_ENTRIES = 200;
+const searchCache = new Map<string, { items: YouTubeItem[]; expiresAt: number }>();
+
 async function searchViaInnertube(query: string): Promise<YouTubeItem[]> {
   const resp = await fetch('https://www.youtube.com/youtubei/v1/search?prettyPrint=false', {
     method: 'POST',
-    signal: AbortSignal.timeout(6500),
+    signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
     headers: {
       'Content-Type': 'application/json',
       'User-Agent':
@@ -139,59 +144,10 @@ async function searchViaInnertube(query: string): Promise<YouTubeItem[]> {
   return extractVideosFromYtInitialData(json);
 }
 
-export async function searchYouTube(query: string): Promise<YouTubeItem[]> {
-  const trimmed = query.trim();
-  if (!trimmed) return [];
-
-  const apiKey = process.env.YOUTUBE_API_KEY;
-  if (apiKey) {
-    const url = new URL('https://www.googleapis.com/youtube/v3/search');
-    url.searchParams.set('part', 'snippet');
-    url.searchParams.set('type', 'video');
-    url.searchParams.set('videoEmbeddable', 'true');
-    url.searchParams.set('maxResults', '10');
-    url.searchParams.set('q', trimmed);
-    url.searchParams.set('key', apiKey);
-
-    const res = await fetch(url.toString(), { signal: AbortSignal.timeout(6500) });
-    if (res.ok) {
-      const json = (await res.json()) as {
-        items?: {
-          id?: { videoId?: string };
-          snippet?: {
-            title?: string;
-            channelTitle?: string;
-            thumbnails?: { high?: { url?: string }; medium?: { url?: string } };
-          };
-        }[];
-      };
-      return (json.items ?? [])
-        .filter((i) => i.id?.videoId)
-        .map((i) => ({
-          videoId: i.id!.videoId!,
-          title: i.snippet?.title ?? 'Untitled',
-          channel: i.snippet?.channelTitle ?? 'YouTube',
-          durationSec: 0,
-          durationText: '',
-          thumbnailUrl:
-            i.snippet?.thumbnails?.high?.url ??
-            i.snippet?.thumbnails?.medium?.url ??
-            `https://i.ytimg.com/vi/${i.id!.videoId!}/hqdefault.jpg`,
-        }));
-    }
-  }
-
-  // Primary: Innertube pure-JSON search endpoint
-  try {
-    const innertubeItems = await searchViaInnertube(trimmed);
-    if (innertubeItems.length > 0) return innertubeItems;
-  } catch {
-    // Fall back to HTML ytInitialData extraction
-  }
-
-  const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(trimmed)}&sp=EgIQAQ%253D%253D`;
+async function searchViaHtml(query: string): Promise<YouTubeItem[]> {
+  const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&sp=EgIQAQ%253D%253D`;
   const resp = await fetch(searchUrl, {
-    signal: AbortSignal.timeout(6500),
+    signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
     headers: {
       'User-Agent':
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -217,6 +173,86 @@ export async function searchYouTube(query: string): Promise<YouTubeItem[]> {
   }
 
   throw new Error('Could not parse YouTube search results');
+}
+
+async function requireNonEmpty(promise: Promise<YouTubeItem[]>): Promise<YouTubeItem[]> {
+  const items = await promise;
+  if (items.length === 0) {
+    throw new Error('No YouTube results');
+  }
+  return items;
+}
+
+function setCachedSearch(cacheKey: string, items: YouTubeItem[]): void {
+  if (searchCache.size >= SEARCH_CACHE_MAX_ENTRIES) {
+    const oldestKey = searchCache.keys().next().value;
+    if (oldestKey !== undefined) searchCache.delete(oldestKey);
+  }
+  searchCache.set(cacheKey, { items, expiresAt: Date.now() + SEARCH_CACHE_TTL_MS });
+}
+
+export async function searchYouTube(query: string): Promise<YouTubeItem[]> {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+
+  const cacheKey = trimmed.toLowerCase();
+  const cached = searchCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.items;
+  }
+
+  const apiKey = process.env.YOUTUBE_API_KEY;
+  if (apiKey) {
+    const url = new URL('https://www.googleapis.com/youtube/v3/search');
+    url.searchParams.set('part', 'snippet');
+    url.searchParams.set('type', 'video');
+    url.searchParams.set('videoEmbeddable', 'true');
+    url.searchParams.set('maxResults', '10');
+    url.searchParams.set('q', trimmed);
+    url.searchParams.set('key', apiKey);
+
+    const res = await fetch(url.toString(), { signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS) });
+    if (res.ok) {
+      const json = (await res.json()) as {
+        items?: {
+          id?: { videoId?: string };
+          snippet?: {
+            title?: string;
+            channelTitle?: string;
+            thumbnails?: { high?: { url?: string }; medium?: { url?: string } };
+          };
+        }[];
+      };
+      const apiItems = (json.items ?? [])
+        .filter((i) => i.id?.videoId)
+        .map((i) => ({
+          videoId: i.id!.videoId!,
+          title: i.snippet?.title ?? 'Untitled',
+          channel: i.snippet?.channelTitle ?? 'YouTube',
+          durationSec: 0,
+          durationText: '',
+          thumbnailUrl:
+            i.snippet?.thumbnails?.high?.url ??
+            i.snippet?.thumbnails?.medium?.url ??
+            `https://i.ytimg.com/vi/${i.id!.videoId!}/hqdefault.jpg`,
+        }));
+      if (apiItems.length > 0) {
+        setCachedSearch(cacheKey, apiItems);
+      }
+      return apiItems;
+    }
+  }
+
+  // Race Innertube and HTML extraction in parallel; first non-empty result wins
+  const items = await Promise.any([
+    requireNonEmpty(searchViaInnertube(trimmed)),
+    requireNonEmpty(searchViaHtml(trimmed)),
+  ]).catch(() => [] as YouTubeItem[]);
+
+  if (items.length > 0) {
+    setCachedSearch(cacheKey, items);
+  }
+  return items;
 }
 
 const RATE_WINDOW_MS = 60_000;

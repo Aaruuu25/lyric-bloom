@@ -115,25 +115,25 @@ export async function searchSyncedLyrics(
   const seenIds = new Set<number>();
   const collected: LyricMatch[] = [];
 
-  for (const q of fallbackQueries) {
-    const url = `https://lrclib.net/api/search?q=${encodeURIComponent(q)}`;
-    try {
-      const resp = await fetch(url, { headers: { Accept: 'application/json' } });
-      if (!resp.ok) continue;
+  const results = await Promise.allSettled(
+    fallbackQueries.map(async (q) => {
+      const url = `https://lrclib.net/api/search?q=${encodeURIComponent(q)}`;
+      const resp = await fetch(url, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!resp.ok) return [] as LyricMatch[];
+      return (await resp.json()) as LyricMatch[];
+    })
+  );
 
-      const rows = (await resp.json()) as LyricMatch[];
-      for (const row of rows) {
-        if (seenIds.has(row.id)) continue;
-        if (!row.syncedLyrics && !row.plainLyrics) continue;
-        seenIds.add(row.id);
-        collected.push(row);
-      }
-
-      if (collected.some((r) => Boolean(r.syncedLyrics))) {
-        break;
-      }
-    } catch {
-      // Try next fallback query
+  for (const res of results) {
+    if (res.status !== 'fulfilled') continue;
+    for (const row of res.value) {
+      if (seenIds.has(row.id)) continue;
+      if (!row.syncedLyrics && !row.plainLyrics) continue;
+      seenIds.add(row.id);
+      collected.push(row);
     }
   }
 

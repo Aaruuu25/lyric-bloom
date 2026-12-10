@@ -38,6 +38,10 @@ import {
   type SavedSong,
 } from '../utils/songLibrary';
 
+const ytClientCache = new Map<string, YouTubeSearchResult[]>();
+const YT_CLIENT_CACHE_MAX = 60;
+let activeYtSearchController: AbortController | null = null;
+
 export type StudioTab = 'youtube' | 'playlists' | 'library' | 'files' | 'tap';
 
 interface TrackStudioModalProps {
@@ -240,11 +244,29 @@ export function TrackStudioModal({
       return;
     }
 
+    const cacheKey = q.toLowerCase();
+    const cachedItems = ytClientCache.get(cacheKey);
+    if (cachedItems) {
+      setYtResults(cachedItems);
+      setYtSearchError(
+        cachedItems.length === 0
+          ? 'No embeddable videos found. Try another search term.'
+          : null
+      );
+      setYtSearching(false);
+      return;
+    }
+
+    activeYtSearchController?.abort();
+    const controller = new AbortController();
+    activeYtSearchController = controller;
+
     setYtSearching(true);
     setYtSearchError(null);
     try {
       const token = await getToken();
       const resp = await fetch(`/api/youtube-search?q=${encodeURIComponent(q)}`, {
+        signal: controller.signal,
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       const rawText = await resp.text();
@@ -261,14 +283,25 @@ export function TrackStudioModal({
       if (!resp.ok) {
         throw new Error(data.error || 'Search failed');
       }
-      setYtResults(data.items ?? []);
-      if ((data.items ?? []).length === 0) {
+      const items = data.items ?? [];
+      if (ytClientCache.size >= YT_CLIENT_CACHE_MAX) {
+        const oldestKey = ytClientCache.keys().next().value;
+        if (oldestKey !== undefined) ytClientCache.delete(oldestKey);
+      }
+      ytClientCache.set(cacheKey, items);
+      setYtResults(items);
+      if (items.length === 0) {
         setYtSearchError('No embeddable videos found. Try another search term.');
       }
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      }
       setYtSearchError(err instanceof Error ? err.message : 'YouTube search failed');
     } finally {
-      setYtSearching(false);
+      if (activeYtSearchController === controller) {
+        setYtSearching(false);
+      }
     }
   };
 
