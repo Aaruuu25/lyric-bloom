@@ -645,6 +645,7 @@ export function TrackStudioModal({
                 <input
                   type="text"
                   value={newPlaylistName}
+                  maxLength={40}
                   onChange={(e) => setNewPlaylistName(e.target.value)}
                   placeholder="Create a new playlist (e.g. Midnight Drive)…"
                   aria-label="New playlist name"
@@ -694,8 +695,9 @@ export function TrackStudioModal({
                             setSelectedPlaylistId(pl.id);
                             setConfirmDeletePlaylistId(null);
                           }}
+                          title={pl.name}
                         >
-                          <span>{pl.name}</span>
+                          <span className="pl-pill-name">{pl.name}</span>
                           <span className="yt-alt-badge">{pl.videoIds.length}</span>
                         </button>
                       ))}
@@ -719,7 +721,12 @@ export function TrackStudioModal({
 
                       {confirmDeletePlaylistId === activePl.id ? (
                         <div className="pl-delete-confirm" role="alert">
-                          <span>Delete &ldquo;{activePl.name}&rdquo;?</span>
+                          <span
+                            className="pl-delete-name"
+                            title={`Delete "${activePl.name}"?`}
+                          >
+                            Delete &ldquo;{activePl.name}&rdquo;?
+                          </span>
                           <button
                             type="button"
                             className="studio-btn-ghost"
@@ -753,7 +760,7 @@ export function TrackStudioModal({
                     </div>
 
                     <div className="lib-section">
-                      <div className="yt-section-label">
+                      <div className="yt-section-label pl-section-title" title={activePl.name}>
                         Tracks in {activePl.name} ({plSongs.length})
                       </div>
                       {plSongs.length === 0 ? (
