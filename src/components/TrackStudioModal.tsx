@@ -149,6 +149,7 @@ export function TrackStudioModal({
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(
     () => activePlaylistId ?? playlists[0]?.id ?? null
   );
+  const [confirmDeletePlaylistId, setConfirmDeletePlaylistId] = useState<string | null>(null);
 
   // Tap-along state
   const [plainLyrics, setPlainLyrics] = useState(
@@ -689,7 +690,10 @@ export function TrackStudioModal({
                           className={`yt-alt-chip ${
                             activePl.id === pl.id ? 'is-active' : ''
                           }`}
-                          onClick={() => setSelectedPlaylistId(pl.id)}
+                          onClick={() => {
+                            setSelectedPlaylistId(pl.id);
+                            setConfirmDeletePlaylistId(null);
+                          }}
                         >
                           <span>{pl.name}</span>
                           <span className="yt-alt-badge">{pl.videoIds.length}</span>
@@ -712,18 +716,40 @@ export function TrackStudioModal({
                           {activePlaylistId === activePl.id ? 'Playing Playlist' : 'Play Playlist'}
                         </span>
                       </button>
-                      <button
-                        type="button"
-                        className="studio-btn-ghost"
-                        onClick={() => {
-                          onDeletePlaylist(activePl.id);
-                          const next = playlists.find((p) => p.id !== activePl.id);
-                          setSelectedPlaylistId(next?.id ?? null);
-                        }}
-                      >
-                        <Trash2 size={14} />
-                        <span>Delete</span>
-                      </button>
+
+                      {confirmDeletePlaylistId === activePl.id ? (
+                        <div className="pl-delete-confirm" role="alert">
+                          <span>Delete &ldquo;{activePl.name}&rdquo;?</span>
+                          <button
+                            type="button"
+                            className="studio-btn-ghost"
+                            onClick={() => setConfirmDeletePlaylistId(null)}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            className="pl-delete-btn is-confirm"
+                            onClick={() => {
+                              onDeletePlaylist(activePl.id);
+                              setConfirmDeletePlaylistId(null);
+                              const next = playlists.find((p) => p.id !== activePl.id);
+                              setSelectedPlaylistId(next?.id ?? null);
+                            }}
+                          >
+                            Yes, Delete
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="pl-delete-btn"
+                          onClick={() => setConfirmDeletePlaylistId(activePl.id)}
+                        >
+                          <Trash2 size={14} />
+                          <span>Delete Playlist</span>
+                        </button>
+                      )}
                     </div>
 
                     <div className="lib-section">
