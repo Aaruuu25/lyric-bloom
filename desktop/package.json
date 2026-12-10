@@ -24,7 +24,8 @@
         "nsis",
         "portable"
       ],
-      "icon": "../public/icon-512.png"
+      "icon": "../public/icon-512.png",
+      "signAndEditExecutable": false
     },
     "mac": {
       "target": "dmg",
