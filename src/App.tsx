@@ -25,6 +25,9 @@ const MirrorStage = lazy(() =>
 const TrackStudioModal = lazy(() =>
   import('./components/TrackStudioModal').then((m) => ({ default: m.TrackStudioModal }))
 );
+const RecommendationsPopup = lazy(() =>
+  import('./components/RecommendationsPopup').then((m) => ({ default: m.RecommendationsPopup }))
+);
 import { useBassAnalyser } from './hooks/useBassAnalyser';
 import { type TrackSnapshotPayload, useConnectedRoom } from './hooks/useConnectedRoom';
 import { useIdleVisibility } from './hooks/useIdleVisibility';
@@ -556,7 +559,7 @@ export function App() {
       const target = e.target as HTMLElement | null;
       if (
         target?.closest(
-          'button, a, input, textarea, select, [role="slider"], .stage-controls, .stage-top-left, .popover-panel, .up-next-pill, .center-error-pill, .center-start-actions, .stage-slide-dots, .mirror-error-card'
+          'button, a, input, textarea, select, [role="slider"], .stage-controls, .stage-top-left, .popover-panel, .up-next-pill, .center-error-pill, .center-start-actions, .stage-slide-dots, .mirror-error-card, .yt-rec-popup'
         )
       ) {
         return;
@@ -1855,6 +1858,60 @@ export function App() {
           {toastMsg}
         </div>
       )}
+
+      <Suspense fallback={null}>
+        <RecommendationsPopup
+          seedVideoId={activeVideoId ?? library.recents24h[0]?.videoId ?? null}
+          suppressed={studioOpen || connectedOpen || lyricsOpen || coverflowOpen || introState !== 'done'}
+          onSelectVideo={(item) => {
+            const trackMeta: TrackMeta = {
+              title: item.title,
+              artist: item.channel,
+              coverUrl: item.thumbnailUrl,
+            };
+            handleSelectYouTube(item.videoId, trackMeta, '', []);
+            void searchSyncedLyrics(item.title, item.channel, item.durationSec).then((matches) => {
+              const synced = matches.find((m) => Boolean(m.syncedLyrics));
+              const raw = synced?.syncedLyrics ?? (matches[0]?.plainLyrics ? autoTimePlainLyrics(matches[0].plainLyrics, item.durationSec) : '');
+              if (raw && activeVideoIdRef.current === item.videoId) {
+                handleUpdateYouTubeLyrics(item.videoId, trackMeta, raw, parseLrc(raw).lines);
+              }
+            }).catch(() => {});
+          }}
+          onSelectPlaylist={(title, items) => {
+            const [first, ...rest] = items;
+            if (!first) return;
+            const created = createPlaylist(title.trim().slice(0, 60) || 'YouTube Mix');
+            const now = Date.now();
+            for (const item of items) {
+              toggleSongInPlaylist(created.id, {
+                id: `yt:${item.videoId}`,
+                sourceType: 'youtube',
+                videoId: item.videoId,
+                meta: {
+                  title: item.title,
+                  artist: item.channel,
+                  coverUrl: item.thumbnailUrl,
+                },
+                lrcText: '',
+                offsetSec: 0,
+                themeId,
+                playedAt: now,
+                isFavorite: false,
+              });
+            }
+            setPlaylists(getPlaylists());
+            setActivePlaylistId(created.id);
+            const firstMeta: TrackMeta = {
+              title: first.title,
+              artist: first.channel,
+              coverUrl: first.thumbnailUrl,
+            };
+            handleSelectYouTube(first.videoId, firstMeta, '', [], rest);
+            setToastMsg(`Playing "${created.name}" (${items.length} tracks)`);
+          }}
+        />
+      </Suspense>
 
       {coverflowOpen && (
         <Suspense fallback={null}>

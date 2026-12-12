@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { searchYouTube } from './api/youtube-search';
 import youtubePlaylistHandler from './api/youtube-playlist';
+import youtubeRecommendationsHandler from './api/youtube-recommendations';
 import { requireApiAuth } from './api/_auth';
 import adminStatusHandler from './api/admin/status';
 
@@ -14,6 +15,9 @@ function youtubeDevApiPlugin(): Plugin {
       });
       server.middlewares.use('/api/youtube-playlist', async (req, res) => {
         await youtubePlaylistHandler(req, res);
+      });
+      server.middlewares.use('/api/youtube-recommendations', async (req, res) => {
+        await youtubeRecommendationsHandler(req, res);
       });
       server.middlewares.use('/api/youtube-search', async (req, res) => {
         const auth = await requireApiAuth(req, res);
