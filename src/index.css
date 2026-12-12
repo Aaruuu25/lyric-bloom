@@ -3830,3 +3830,109 @@ input,
     width: min(296px, calc(100vw - 24px));
   }
 }
+
+/* Live Now-Playing Equalizer Bars */
+.now-playing-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.now-playing-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+  flex-shrink: 0;
+}
+
+.now-playing-eq i {
+  display: block;
+  width: 2px;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f9df9f, #e8a4b4);
+  transform-origin: bottom center;
+  animation: eqPulse 900ms ease-in-out infinite;
+}
+
+.now-playing-eq i:nth-child(2) {
+  animation-delay: 220ms;
+  animation-duration: 720ms;
+}
+
+.now-playing-eq i:nth-child(3) {
+  animation-delay: 420ms;
+  animation-duration: 1040ms;
+}
+
+@keyframes eqPulse {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.reduced-motion .now-playing-eq i {
+  animation: none;
+  transform: scaleY(0.6);
+}
+
+/* Lyrics Drawer In-Line Search Filter */
+.lyrics-drawer-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 14px 10px;
+  padding: 7px 11px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.lyrics-drawer-search-icon {
+  color: var(--warm-muted);
+  flex-shrink: 0;
+}
+
+.lyrics-drawer-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--warm-white);
+  font-size: 0.84rem;
+}
+
+.lyrics-drawer-search input::placeholder {
+  color: rgba(247, 240, 230, 0.42);
+}
+
+.lyrics-drawer-clear {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--warm-muted);
+  cursor: pointer;
+}
+
+.lyrics-drawer-clear:hover {
+  color: var(--warm-white);
+  background: rgba(255, 255, 255, 0.18);
+}
+
+@media (max-width: 640px) {
+  .lyrics-drawer-search input {
+    font-size: 16px;
+  }
+}

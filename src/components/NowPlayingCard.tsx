@@ -8,6 +8,7 @@ interface NowPlayingCardProps {
   controlsVisible: boolean;
   canFavorite: boolean;
   isFavorite: boolean;
+  isPlaying?: boolean;
   isPipOpen: boolean;
   onToggleFavorite: () => void;
   onTogglePip: () => void;
@@ -23,6 +24,7 @@ export function NowPlayingCard({
   controlsVisible,
   canFavorite,
   isFavorite,
+  isPlaying = false,
   isPipOpen,
   onToggleFavorite,
   onTogglePip,
@@ -52,8 +54,17 @@ export function NowPlayingCard({
       </button>
 
       <div className="now-playing-info">
-        <div className="now-playing-title" title={meta.title}>
-          {meta.title || 'Untitled Track'}
+        <div className="now-playing-title-row">
+          <div className="now-playing-title" title={meta.title}>
+            {meta.title || 'Untitled Track'}
+          </div>
+          {isPlaying && (
+            <span className="now-playing-eq" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+          )}
         </div>
         <div className="now-playing-artist" title={meta.artist}>
           {meta.artist || 'Unknown Artist'}

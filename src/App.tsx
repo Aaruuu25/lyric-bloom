@@ -1050,6 +1050,15 @@ export function App() {
       }
     });
     try {
+      navigator.mediaSession.setActionHandler('nexttrack', () => {
+        if (nextSong) {
+          handlePlaySavedSongRef.current(nextSong);
+        }
+      });
+    } catch {
+      // Browser does not support nexttrack MediaSession action
+    }
+    try {
       navigator.mediaSession.setActionHandler('enterpictureinpicture' as MediaSessionAction, () => {
         if (!pipRef.current) {
           handleTogglePip();
@@ -1058,7 +1067,7 @@ export function App() {
     } catch {
       // Browser does not support Auto-PiP MediaSession action
     }
-  }, [meta.title, meta.artist, meta.coverUrl, play, pause, seek, handleTogglePip]);
+  }, [meta.title, meta.artist, meta.coverUrl, play, pause, seek, handleTogglePip, nextSong]);
 
   const toggleFullscreen = useCallback(async () => {
     if (!document.fullscreenElement) {
@@ -1124,6 +1133,12 @@ export function App() {
       } else if (e.key === 'm' || e.key === 'M') {
         e.preventDefault();
         transitionToSlide(activeSlideRef.current === 0 ? 1 : 0);
+      } else if (e.key === '/') {
+        e.preventDefault();
+        openStudio('youtube');
+      } else if (e.key === 's' || e.key === 'S') {
+        e.preventDefault();
+        setCoverflowOpen(true);
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
@@ -1523,6 +1538,7 @@ export function App() {
           controlsVisible={controlsVisible}
           canFavorite={Boolean(activeVideoId)}
           isFavorite={activeIsFavorite}
+          isPlaying={isPlaying}
           isPipOpen={isPipOpen}
           onToggleFavorite={handleToggleActiveFavorite}
           onTogglePip={handleTogglePip}
