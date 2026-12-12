@@ -24,6 +24,7 @@ import { exportLrc, formatLrcTime, parseLrc } from '../utils/lrcParser';
 import {
   autoTimePlainLyrics,
   cleanTrackQuery,
+  extractYouTubePlaylistId,
   extractYouTubeVideoId,
   searchSyncedLyrics,
 } from '../utils/lyricsSearch';
@@ -154,6 +155,10 @@ export function TrackStudioModal({
     () => activePlaylistId ?? playlists[0]?.id ?? null
   );
   const [confirmDeletePlaylistId, setConfirmDeletePlaylistId] = useState<string | null>(null);
+  const [ytPlaylistUrl, setYtPlaylistUrl] = useState('');
+  const [ytPlaylistLoading, setYtPlaylistLoading] = useState(false);
+  const [ytPlaylistMsg, setYtPlaylistMsg] = useState<string | null>(null);
+  const [ytPlaylistIsError, setYtPlaylistIsError] = useState(false);
 
   // Tap-along state
   const [plainLyrics, setPlainLyrics] = useState(
@@ -225,10 +230,103 @@ export function TrackStudioModal({
 
   if (!isOpen) return null;
 
+  const handleImportYouTubePlaylist = async (rawInput: string) => {
+    const parsed = extractYouTubePlaylistId(rawInput);
+    if (!parsed) {
+      setYtPlaylistIsError(true);
+      setYtPlaylistMsg('Paste a YouTube playlist or Mix link (containing list=...).');
+      return;
+    }
+
+    setYtPlaylistLoading(true);
+    setYtPlaylistIsError(false);
+    setYtPlaylistMsg('Loading YouTube playlist / Mix…');
+    setYtSearchError(null);
+
+    try {
+      const token = await getToken();
+      const params = new URLSearchParams({ list: parsed.playlistId });
+      if (parsed.videoId) params.set('v', parsed.videoId);
+      const resp = await fetch(`/api/youtube-playlist?${params.toString()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      const rawText = await resp.text();
+      let data: {
+        title?: string;
+        items?: YouTubeSearchResult[];
+        error?: string;
+      } = {};
+      try {
+        data = JSON.parse(rawText) as {
+          title?: string;
+          items?: YouTubeSearchResult[];
+          error?: string;
+        };
+      } catch {
+        throw new Error(
+          resp.ok
+            ? 'Playlist service returned an invalid response.'
+            : `Failed to load playlist (HTTP ${resp.status}).`
+        );
+      }
+
+      if (!resp.ok || !data.items || data.items.length === 0) {
+        throw new Error(data.error || 'No playable tracks found in that playlist.');
+      }
+
+      const items = data.items;
+      const playlistTitle = (data.title || 'YouTube Mix').trim().slice(0, 60);
+      const created = onCreatePlaylist(playlistTitle);
+      setSelectedPlaylistId(created.id);
+
+      const now = Date.now();
+      for (const item of items) {
+        const { artistGuess, titleGuess } = cleanTrackQuery(item.title, item.channel);
+        const savedSong: SavedSong = {
+          id: `yt:${item.videoId}`,
+          sourceType: 'youtube',
+          videoId: item.videoId,
+          meta: {
+            title: titleGuess || item.title,
+            artist: artistGuess || item.channel,
+            coverUrl: item.thumbnailUrl,
+          },
+          lrcText: '',
+          offsetSec: 0,
+          themeId: 'moonlit-blue',
+          playedAt: now,
+          isFavorite: false,
+        };
+        onToggleSongInPlaylist(created.id, savedSong);
+      }
+
+      setYtResults(items);
+      setYtPlaylistUrl('');
+      setYtPlaylistIsError(false);
+      setYtPlaylistMsg(`Loaded "${playlistTitle}" (${items.length} tracks) & started playing.`);
+
+      const [first, ...rest] = items;
+      await handlePickYouTube(first, rest);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not import YouTube playlist.';
+      setYtPlaylistIsError(true);
+      setYtPlaylistMsg(msg);
+      setYtSearchError(msg);
+    } finally {
+      setYtPlaylistLoading(false);
+    }
+  };
+
   const handleYouTubeSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     const q = ytQuery.trim();
     if (!q) return;
+
+    // Support direct YouTube Playlist or Mix URL
+    if (extractYouTubePlaylistId(q)) {
+      await handleImportYouTubePlaylist(q);
+      return;
+    }
 
     // Support direct YouTube URL or 11-char ID
     const directId = extractYouTubeVideoId(q);
@@ -305,7 +403,10 @@ export function TrackStudioModal({
     }
   };
 
-  const handlePickYouTube = async (item: YouTubeSearchResult) => {
+  const handlePickYouTube = async (
+    item: YouTubeSearchResult,
+    queueOverride?: YouTubeSearchResult[]
+  ) => {
     setLoadingVideoId(item.videoId);
     setLyricStatus('Loading stream & searching lyrics…');
     setLyricMatches([]);
@@ -323,7 +424,10 @@ export function TrackStudioModal({
     setDraftCover(chosenMeta.coverUrl);
     setDraftLrc('');
     onChangeOffset(0);
-    const fallbacks = ytResults.filter((r) => r.videoId !== item.videoId).slice(0, 4);
+    const fallbacks =
+      queueOverride && queueOverride.length > 0
+        ? queueOverride
+        : ytResults.filter((r) => r.videoId !== item.videoId).slice(0, 4);
     onSelectYouTube(item.videoId, chosenMeta, '', [], fallbacks);
 
     let chosenLrc = '';
@@ -561,16 +665,20 @@ export function TrackStudioModal({
                   type="text"
                   value={ytQuery}
                   onChange={(e) => setYtQuery(e.target.value)}
-                  placeholder="Search song & artist (e.g. Midnight City M83) or paste YouTube URL..."
+                  placeholder="Search song, or paste YouTube song / playlist / Mix URL..."
                   autoFocus
                 />
               </div>
               <button
                 type="submit"
                 className="studio-btn-primary"
-                disabled={ytSearching || !ytQuery.trim()}
+                disabled={ytSearching || ytPlaylistLoading || !ytQuery.trim()}
               >
-                {ytSearching ? <Loader2 size={15} className="spin" /> : <Search size={15} />}
+                {ytSearching || ytPlaylistLoading ? (
+                  <Loader2 size={15} className="spin" />
+                ) : (
+                  <Search size={15} />
+                )}
                 <span>Search</span>
               </button>
             </form>
@@ -696,6 +804,43 @@ export function TrackStudioModal({
                 <span>Create</span>
               </button>
             </form>
+
+            <form
+              className="yt-search-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleImportYouTubePlaylist(ytPlaylistUrl);
+              }}
+            >
+              <div className="yt-search-input-wrap">
+                <ListMusic size={16} className="yt-search-icon" />
+                <input
+                  type="text"
+                  value={ytPlaylistUrl}
+                  onChange={(e) => setYtPlaylistUrl(e.target.value)}
+                  placeholder="Paste YouTube Playlist or Mix URL (list=RD… / PL…)…"
+                  aria-label="YouTube playlist or Mix URL"
+                />
+              </div>
+              <button
+                type="submit"
+                className="studio-btn-primary"
+                disabled={ytPlaylistLoading || !ytPlaylistUrl.trim()}
+              >
+                {ytPlaylistLoading ? (
+                  <Loader2 size={15} className="spin" />
+                ) : (
+                  <Play size={14} fill="currentColor" />
+                )}
+                <span>Start Mix</span>
+              </button>
+            </form>
+
+            {ytPlaylistMsg && (
+              <div className={`yt-status-msg ${ytPlaylistIsError ? 'is-error' : ''}`}>
+                {ytPlaylistMsg}
+              </div>
+            )}
 
             {playlists.length === 0 ? (
               <div className="lib-empty">

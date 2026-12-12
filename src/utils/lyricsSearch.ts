@@ -215,3 +215,29 @@ export function extractYouTubeVideoId(input: string): string | null {
   }
   return null;
 }
+
+export function extractYouTubePlaylistId(
+  input: string
+): { playlistId: string; videoId?: string } | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+
+  if (/^(PL|RD|OLAK5uy_|UU|FL)[a-zA-Z0-9_-]{8,120}$/.test(trimmed)) {
+    return { playlistId: trimmed };
+  }
+
+  try {
+    const u = new URL(trimmed);
+    if (u.hostname.includes('youtube.com') || u.hostname.includes('youtu.be')) {
+      const list = u.searchParams.get('list');
+      if (list && /^[a-zA-Z0-9_-]{2,128}$/.test(list)) {
+        const v = u.searchParams.get('v');
+        const videoId = v && /^[a-zA-Z0-9_-]{11}$/.test(v) ? v : undefined;
+        return { playlistId: list, videoId };
+      }
+    }
+  } catch {
+    // not a URL
+  }
+  return null;
+}

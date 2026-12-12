@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { searchYouTube } from './api/youtube-search';
+import youtubePlaylistHandler from './api/youtube-playlist';
 import { requireApiAuth } from './api/_auth';
 import adminStatusHandler from './api/admin/status';
 
@@ -10,6 +11,9 @@ function youtubeDevApiPlugin(): Plugin {
     configureServer(server) {
       server.middlewares.use('/api/admin/status', async (req, res) => {
         await adminStatusHandler(req, res);
+      });
+      server.middlewares.use('/api/youtube-playlist', async (req, res) => {
+        await youtubePlaylistHandler(req, res);
       });
       server.middlewares.use('/api/youtube-search', async (req, res) => {
         const auth = await requireApiAuth(req, res);
