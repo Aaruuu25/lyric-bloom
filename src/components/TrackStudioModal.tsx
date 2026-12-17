@@ -512,6 +512,7 @@ export function TrackStudioModal({
   const handleLrcFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 512_000) return;
     const text = await file.text();
     setDraftLrc(text);
     const parsed = parseLrc(text, duration);
@@ -522,6 +523,10 @@ export function TrackStudioModal({
   const handleCoverChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    // Reject SVG uploads and oversized images
+    if (!file.type.startsWith('image/') || file.type === 'image/svg+xml' || file.size > 15 * 1024 * 1024) {
+      return;
+    }
     if (draftCover && draftCover.startsWith('blob:')) {
       URL.revokeObjectURL(draftCover);
     }

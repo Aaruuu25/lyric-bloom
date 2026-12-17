@@ -81,16 +81,46 @@ export async function requireAdminAuth(
   }
 
   const allowListRaw = process.env.ADMIN_USER_IDS?.trim();
-  if (allowListRaw) {
-    const allowed = allowListRaw
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (allowed.length > 0 && !allowed.includes(auth.userId)) {
-      sendJson(res, 403, { error: 'Forbidden — user is not in ADMIN_USER_IDS.' });
-      return null;
-    }
+  const allowed = allowListRaw
+    ? allowListRaw
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+
+  // Fail-closed: never allow arbitrary signed-in users when ADMIN_USER_IDS is unset
+  if (allowed.length === 0) {
+    sendJson(res, 503, {
+      error: 'Admin routes are locked until ADMIN_USER_IDS is configured on the server.',
+    });
+    return null;
+  }
+
+  if (!allowed.includes(auth.userId)) {
+    sendJson(res, 403, { error: 'Forbidden — user is not in ADMIN_USER_IDS.' });
+    return null;
   }
 
   return auth;
+}
+
+export function requireGetMethod(req: IncomingMessage, res: ServerResponse): boolean {
+  const method = (req.method ?? 'GET').toUpperCase();
+  if (method === 'GET') return true;
+  res.setHeader('Allow', 'GET');
+  sendJson(res, 405, { error: 'Method not allowed.' });
+  return false;
+}
+
+export function sanitizeHttpsUrl(raw: unknown, fallback: string): string {
+  if (typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 2048) return fallback;
+  try {
+    const u = new URL(trimmed);
+    if (u.protocol === 'https:') return u.toString();
+  } catch {
+    // invalid URL
+  }
+  return fallback;
 }

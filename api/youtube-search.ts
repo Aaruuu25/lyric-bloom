@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { requireApiAuth } from './_auth.js';
+import { requireApiAuth, requireGetMethod, sanitizeHttpsUrl } from './_auth.js';
 
 interface YouTubeItem {
   videoId: string;
@@ -81,9 +81,10 @@ function extractVideosFromYtInitialData(data: unknown): YouTubeItem[] {
         const durationSec = durationText ? parseDurationText(durationText) : 0;
 
         const thumbs = (vr.thumbnail as { thumbnails?: { url?: string }[] } | undefined)?.thumbnails;
-        const rawThumb =
-          thumbs?.[thumbs.length - 1]?.url ?? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
-        const thumbnailUrl = rawThumb.startsWith('//') ? `https:${rawThumb}` : rawThumb;
+        const fallbackThumb = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+        const rawThumb = thumbs?.[thumbs.length - 1]?.url ?? fallbackThumb;
+        const normalizedThumb = rawThumb.startsWith('//') ? `https:${rawThumb}` : rawThumb;
+        const thumbnailUrl = sanitizeHttpsUrl(normalizedThumb, fallbackThumb);
 
         if (durationSec > 0) {
           seen.add(videoId);
@@ -280,6 +281,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
   try {
+    if (!requireGetMethod(req, res)) return;
     const auth = await requireApiAuth(req, res);
     if (!auth) return;
 

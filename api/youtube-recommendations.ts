@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { requireApiAuth } from './_auth.js';
+import { requireApiAuth, requireGetMethod, sanitizeHttpsUrl } from './_auth.js';
 
 export interface RecommendationItem {
   kind: 'video' | 'playlist';
@@ -35,12 +35,15 @@ function readText(node: unknown): string {
 }
 
 function readThumbnail(node: unknown, fallbackVideoId?: string): string {
+  const fallback = fallbackVideoId ? `https://i.ytimg.com/vi/${fallbackVideoId}/hqdefault.jpg` : '';
   const thumbs = (node as { thumbnails?: { url?: string }[] } | undefined)?.thumbnails;
   if (Array.isArray(thumbs) && thumbs.length > 0) {
     const last = thumbs[thumbs.length - 1];
-    if (typeof last?.url === 'string' && last.url) return last.url;
+    if (typeof last?.url === 'string' && last.url) {
+      return sanitizeHttpsUrl(last.url, fallback);
+    }
   }
-  return fallbackVideoId ? `https://i.ytimg.com/vi/${fallbackVideoId}/hqdefault.jpg` : '';
+  return fallback;
 }
 
 function extractRecommendations(data: unknown, excludeVideoId?: string): RecommendationItem[] {
@@ -218,6 +221,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
   try {
+    if (!requireGetMethod(req, res)) return;
     const auth = await requireApiAuth(req, res);
     if (!auth) return;
 

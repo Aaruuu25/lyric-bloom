@@ -1,7 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { requireAdminAuth } from '../_auth.js';
+import { requireAdminAuth, requireGetMethod } from '../_auth.js';
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (!requireGetMethod(req, res)) return;
+
   const auth = await requireAdminAuth(req, res);
   if (!auth) return;
 

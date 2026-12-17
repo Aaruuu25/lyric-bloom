@@ -207,6 +207,9 @@ export function exportLibraryJson(): string {
 }
 
 export function importLibraryJson(rawJson: string): { added: number; total: number } {
+  if (typeof rawJson !== 'string' || rawJson.length > 512_000) {
+    throw new Error('Library backup exceeds 512 KB limit.');
+  }
   const parsed = JSON.parse(rawJson) as { songs?: unknown } | unknown[];
   const incomingList = Array.isArray(parsed)
     ? parsed

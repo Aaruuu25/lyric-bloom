@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { requireApiAuth } from './_auth.js';
+import { requireApiAuth, requireGetMethod, sanitizeHttpsUrl } from './_auth.js';
 
 export interface YouTubePlaylistItem {
   videoId: string;
@@ -114,10 +114,12 @@ function extractPlaylistFromData(data: unknown, fallbackId: string): YouTubePlay
           'YouTube';
         const durationText = readText(renderer.lengthText).trim();
         const thumbs = (renderer.thumbnail as { thumbnails?: { url?: string }[] } | undefined)?.thumbnails;
-        const thumbUrl =
+        const fallbackThumb = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+        const rawThumb =
           thumbs && thumbs.length > 0 && typeof thumbs[thumbs.length - 1].url === 'string'
             ? thumbs[thumbs.length - 1].url!
-            : `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+            : fallbackThumb;
+        const thumbUrl = sanitizeHttpsUrl(rawThumb, fallbackThumb);
 
         if (vidTitle && vidTitle !== '[Deleted video]' && vidTitle !== '[Private video]') {
           seen.add(videoId);
@@ -329,6 +331,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
   try {
+    if (!requireGetMethod(req, res)) return;
     const auth = await requireApiAuth(req, res);
     if (!auth) return;
 
