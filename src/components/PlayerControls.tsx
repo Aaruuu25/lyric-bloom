@@ -295,7 +295,7 @@ export function PlayerControls({
           </div>
 
           <div className="garden-popover-header garden-mood-header">
-            <span>Stage Slides (8) • Pin Home</span>
+            <span>Stage Slides (9) • Pin Home</span>
           </div>
           <div className="garden-slides-grid">
             {STAGE_SLIDES.map((slide) => {

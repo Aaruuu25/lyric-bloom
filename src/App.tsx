@@ -23,6 +23,9 @@ const ConnectedModal = lazy(() =>
 const EmberCanvas = lazy(() =>
   import('./components/EmberCanvas').then((m) => ({ default: m.EmberCanvas }))
 );
+const LanternCanvas = lazy(() =>
+  import('./components/LanternCanvas').then((m) => ({ default: m.LanternCanvas }))
+);
 const LyricsDrawer = lazy(() =>
   import('./components/LyricsDrawer').then((m) => ({ default: m.LyricsDrawer }))
 );
@@ -52,6 +55,7 @@ import type { LyricLine, TrackMeta, YouTubeSearchResult } from './types/lyrics';
 import {
   FLOWER_SPECIES,
   type FlowerSpeciesId,
+  FLOWERS_SLIDE_INDEX,
   INTENSITY_SCALE,
   LYRIC_FONT_MAP,
   type LyricFontId,
@@ -125,12 +129,12 @@ export function App() {
   const [pureGarden, setPureGarden] = useState(false);
   const [homeSlide, setHomeSlide] = useState<number>(() => {
     try {
-      const saved = Number(localStorage.getItem('lyric-bloom:home-slide:v1'));
+      const saved = Number(localStorage.getItem('lyric-bloom:home-slide:v2'));
       if (Number.isInteger(saved) && saved >= 0 && saved < STAGE_SLIDES.length) return saved;
     } catch {
       // ignore storage errors
     }
-    return 1;
+    return FLOWERS_SLIDE_INDEX;
   });
   const [intensity, setIntensity] = useState<VisualIntensity>(() => {
     try {
@@ -751,7 +755,7 @@ export function App() {
     recorderRef.current = startClipRecording({
       getFlowerCanvas: () =>
         stageRef.current?.querySelector(
-          activeSlideRef.current === 2 ? '.meteor-canvas' : '.flower-canvas'
+          STAGE_SLIDES[activeSlideRef.current]?.id === 'flowers' ? '.flower-canvas' : '.meteor-canvas'
         ) as HTMLCanvasElement | null,
       getAudioElement: () => audioRef.current,
       getState: () => liveClipStateRef.current,
@@ -1187,7 +1191,7 @@ export function App() {
         window.setTimeout(() => setToastMsg(null), 2000);
       } else if (e.key === 'm' || e.key === 'M') {
         e.preventDefault();
-        transitionToSlide(activeSlideRef.current === 0 ? 1 : 0);
+        transitionToSlide(activeSlideRef.current === 0 ? FLOWERS_SLIDE_INDEX : 0);
       } else if (e.key === '/') {
         e.preventDefault();
         openStudio('youtube');
@@ -1541,36 +1545,15 @@ export function App() {
               <div className="stage-slide" style={getSpringSlideStyle(0)}>
                 {mountMirrorSlide && (
                   <Suspense fallback={null}>
-                    <MirrorStage theme={activeTheme} onExitMirror={() => transitionToSlide(1)} />
+                    <MirrorStage
+                      theme={activeTheme}
+                      onExitMirror={() => transitionToSlide(FLOWERS_SLIDE_INDEX)}
+                    />
                   </Suspense>
                 )}
               </div>
               <div className="stage-slide" style={getSpringSlideStyle(1)}>
-                <FlowerCanvas
-                  currentTime={currentTime}
-                  duration={duration}
-                  isPlaying={isPlaying}
-                  hasMedia={Boolean(mediaSource)}
-                  theme={activeTheme}
-                  flowerId={flowerId}
-                  reducedMotion={reducedMotion}
-                  sampleBass={sampleBass}
-                  burstRef={burstRef}
-                />
-              </div>
-              <div className="stage-slide" style={getSpringSlideStyle(2)}>
-                {Math.abs(slidePos - 2) < 1.15 && (
-                  <MeteorCanvas
-                    currentTime={currentTime}
-                    isPlaying={isPlaying}
-                    theme={activeTheme}
-                    reducedMotion={reducedMotion}
-                    sampleBass={sampleBass}
-                  />
-                )}
-              </div>
-              <div className="stage-slide" style={getSpringSlideStyle(3)}>
-                {Math.abs(slidePos - 3) < 1.15 && (
+                {Math.abs(slidePos - 1) < 1.15 && (
                   <Suspense fallback={null}>
                     <VinylSlide
                       isPlaying={isPlaying}
@@ -1584,21 +1567,8 @@ export function App() {
                   </Suspense>
                 )}
               </div>
-              <div className="stage-slide" style={getSpringSlideStyle(4)}>
-                {Math.abs(slidePos - 4) < 1.15 && (
-                  <Suspense fallback={null}>
-                    <AuroraCanvas
-                      isPlaying={isPlaying}
-                      theme={activeTheme}
-                      reducedMotion={reducedMotion}
-                      sampleBass={() => sampleBass(currentTime)}
-                      intensityScale={intensityScale}
-                    />
-                  </Suspense>
-                )}
-              </div>
-              <div className="stage-slide" style={getSpringSlideStyle(5)}>
-                {Math.abs(slidePos - 5) < 1.15 && (
+              <div className="stage-slide" style={getSpringSlideStyle(2)}>
+                {Math.abs(slidePos - 2) < 1.15 && (
                   <Suspense fallback={null}>
                     <RainWindowCanvas
                       isPlaying={isPlaying}
@@ -1609,10 +1579,47 @@ export function App() {
                   </Suspense>
                 )}
               </div>
+              <div className="stage-slide" style={getSpringSlideStyle(3)}>
+                {Math.abs(slidePos - 3) < 1.15 && (
+                  <Suspense fallback={null}>
+                    <EmberCanvas
+                      isPlaying={isPlaying}
+                      theme={activeTheme}
+                      reducedMotion={reducedMotion}
+                      sampleBass={() => sampleBass(currentTime)}
+                      intensityScale={intensityScale}
+                    />
+                  </Suspense>
+                )}
+              </div>
+              <div className="stage-slide" style={getSpringSlideStyle(4)}>
+                <FlowerCanvas
+                  currentTime={currentTime}
+                  duration={duration}
+                  isPlaying={isPlaying}
+                  hasMedia={Boolean(mediaSource)}
+                  theme={activeTheme}
+                  flowerId={flowerId}
+                  reducedMotion={reducedMotion}
+                  sampleBass={sampleBass}
+                  burstRef={burstRef}
+                />
+              </div>
+              <div className="stage-slide" style={getSpringSlideStyle(5)}>
+                {Math.abs(slidePos - 5) < 1.15 && (
+                  <MeteorCanvas
+                    currentTime={currentTime}
+                    isPlaying={isPlaying}
+                    theme={activeTheme}
+                    reducedMotion={reducedMotion}
+                    sampleBass={sampleBass}
+                  />
+                )}
+              </div>
               <div className="stage-slide" style={getSpringSlideStyle(6)}>
                 {Math.abs(slidePos - 6) < 1.15 && (
                   <Suspense fallback={null}>
-                    <OceanCanvas
+                    <AuroraCanvas
                       isPlaying={isPlaying}
                       theme={activeTheme}
                       reducedMotion={reducedMotion}
@@ -1625,7 +1632,20 @@ export function App() {
               <div className="stage-slide" style={getSpringSlideStyle(7)}>
                 {Math.abs(slidePos - 7) < 1.15 && (
                   <Suspense fallback={null}>
-                    <EmberCanvas
+                    <OceanCanvas
+                      isPlaying={isPlaying}
+                      theme={activeTheme}
+                      reducedMotion={reducedMotion}
+                      sampleBass={() => sampleBass(currentTime)}
+                      intensityScale={intensityScale}
+                    />
+                  </Suspense>
+                )}
+              </div>
+              <div className="stage-slide" style={getSpringSlideStyle(8)}>
+                {Math.abs(slidePos - 8) < 1.15 && (
+                  <Suspense fallback={null}>
+                    <LanternCanvas
                       isPlaying={isPlaying}
                       theme={activeTheme}
                       reducedMotion={reducedMotion}
@@ -1713,7 +1733,7 @@ export function App() {
 
         {!mediaSource && (
           <div className="center-bloom-prompt">
-            {activeSlide === 1
+            {activeSlide === FLOWERS_SLIDE_INDEX
               ? 'Tap the flower to search a song'
               : 'Tap anywhere to search a song'}
           </div>
@@ -1814,12 +1834,12 @@ export function App() {
           onToggleFullscreen={toggleFullscreen}
           onToggleReducedMotion={() => setReducedMotion((v) => !v)}
           onTogglePureGarden={() => setPureGarden((v) => !v)}
-          onToggleMirrorMode={() => transitionToSlide(activeSlide === 0 ? 1 : 0)}
+          onToggleMirrorMode={() => transitionToSlide(activeSlide === 0 ? FLOWERS_SLIDE_INDEX : 0)}
           onSelectSlide={(idx) => transitionToSlide(idx)}
           onPinHomeSlide={(idx) => {
             setHomeSlide(idx);
             try {
-              localStorage.setItem('lyric-bloom:home-slide:v1', String(idx));
+              localStorage.setItem('lyric-bloom:home-slide:v2', String(idx));
             } catch {
               // ignore storage errors
             }

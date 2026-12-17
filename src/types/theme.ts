@@ -131,13 +131,14 @@ export const MOOD_THEME_LIST: MoodTheme[] = [
 
 export type SlideId =
   | 'mirror'
+  | 'vinyl'
+  | 'rain'
+  | 'embers'
   | 'flowers'
   | 'meteors'
-  | 'vinyl'
   | 'aurora'
-  | 'rain'
   | 'ocean'
-  | 'embers';
+  | 'lanterns';
 
 export interface StageSlideInfo {
   id: SlideId;
@@ -145,15 +146,19 @@ export interface StageSlideInfo {
   label: string;
 }
 
+export const FLOWERS_SLIDE_INDEX = 4;
+
+// Symmetric layout: 4 slides on the left (0..3), Flowers in the exact center (4), 4 slides on the right (5..8)
 export const STAGE_SLIDES: StageSlideInfo[] = [
   { id: 'mirror', index: 0, label: 'Mirror' },
-  { id: 'flowers', index: 1, label: 'Flowers' },
-  { id: 'meteors', index: 2, label: 'Meteors' },
-  { id: 'vinyl', index: 3, label: 'Vinyl' },
-  { id: 'aurora', index: 4, label: 'Aurora' },
-  { id: 'rain', index: 5, label: 'Rainy Window' },
-  { id: 'ocean', index: 6, label: 'Ocean' },
-  { id: 'embers', index: 7, label: 'Embers' },
+  { id: 'vinyl', index: 1, label: 'Vinyl' },
+  { id: 'rain', index: 2, label: 'Rainy Window' },
+  { id: 'embers', index: 3, label: 'Embers' },
+  { id: 'flowers', index: 4, label: 'Flowers' },
+  { id: 'meteors', index: 5, label: 'Meteors' },
+  { id: 'aurora', index: 6, label: 'Aurora' },
+  { id: 'ocean', index: 7, label: 'Ocean' },
+  { id: 'lanterns', index: 8, label: 'Lanterns' },
 ];
 
 export type VisualIntensity = 'calm' | 'normal' | 'intense';
