@@ -118,6 +118,9 @@ input,
   position: absolute;
   inset: 0;
   will-change: transform, opacity;
+  contain: layout style paint;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .stage-portal-rim {

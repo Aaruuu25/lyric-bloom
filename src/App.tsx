@@ -165,6 +165,9 @@ export function App() {
     lastTs: 0,
     dragging: false,
   });
+  const slideElsRef = useRef<(HTMLDivElement | null)[]>([]);
+  const portalRimRef = useRef<HTMLDivElement | null>(null);
+  const lastMountFloorRef = useRef<number>(FLOWERS_SLIDE_INDEX);
   const didDragSlideRef = useRef(false);
   const tapBurstRef = useRef<TapBurstFn | null>(null);
   const [sleepEndAt, setSleepEndAt] = useState<number | null>(null);
@@ -358,6 +361,12 @@ export function App() {
     if (introState === 'done') {
       const prefetch = () => {
         void import('./components/TrackStudioModal');
+        void import('./components/VinylSlide');
+        void import('./components/RainWindowCanvas');
+        void import('./components/EmberCanvas');
+        void import('./components/AuroraCanvas');
+        void import('./components/OceanCanvas');
+        void import('./components/LanternCanvas');
       };
       if (typeof window.requestIdleCallback === 'function') {
         const id = window.requestIdleCallback(prefetch, { timeout: 1500 });
@@ -516,6 +525,44 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [mirrorMode, slidePos, isDraggingSlide]);
 
+  const applySlideTransforms = useCallback(
+    (pos: number) => {
+      for (let index = 0; index < STAGE_SLIDES.length; index++) {
+        const el = slideElsRef.current[index];
+        if (!el) continue;
+        const dist = index - pos;
+        const absD = Math.abs(dist);
+        if (absD >= 0.995) {
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+          el.style.visibility = 'hidden';
+          el.style.transform = `translate3d(${dist * 100}%, 0, 0)`;
+          continue;
+        }
+        const isReceding =
+          Math.abs(index - activeSlideRef.current) < absD && !springRef.current.dragging;
+        const parallaxFactor = isReceding ? 68 : 100;
+        const tx = dist * parallaxFactor;
+        const scale = reducedMotion ? 1 : 1 - absD * 0.055;
+        const opacity = Math.max(0, 1 - Math.pow(absD, 1.35));
+        const zIndex = Math.round((1.2 - absD) * 10);
+        el.style.visibility = 'visible';
+        el.style.pointerEvents = '';
+        el.style.transform = `translate3d(${tx.toFixed(3)}%, 0, 0) scale(${scale.toFixed(4)})`;
+        el.style.opacity = opacity.toFixed(3);
+        el.style.zIndex = String(zIndex);
+      }
+
+      const rim = portalRimRef.current;
+      if (rim) {
+        const seamFrac = Math.abs(pos - Math.round(pos));
+        const seamGlow = reducedMotion ? 0 : Math.min(0.65, seamFrac * 1.4);
+        rim.style.opacity = seamGlow > 0.01 ? seamGlow.toFixed(3) : '0';
+      }
+    },
+    [reducedMotion]
+  );
+
   const runSpringLoop = useCallback(() => {
     const sp = springRef.current;
     if (sp.rafId) window.cancelAnimationFrame(sp.rafId);
@@ -529,9 +576,9 @@ export function App() {
       const dt = Math.min(0.032, Math.max(0.001, (now - sp.lastTs) / 1000));
       sp.lastTs = now;
 
-      // Overdamped spring (stiffness 190, damping 29) for silky glide with zero overshoot into neighboring slides
-      const stiffness = 190;
-      const damping = 29;
+      // Overdamped spring (stiffness 240, damping 31) for crisp, silky 60/120fps glide
+      const stiffness = 240;
+      const damping = 31;
       const force = (sp.target - sp.pos) * stiffness;
       const acc = force - sp.vel * damping;
       const prevDiff = sp.target - sp.pos;
@@ -549,22 +596,31 @@ export function App() {
         sp.pos = sp.target;
         sp.vel = 0;
         sp.rafId = 0;
+        applySlideTransforms(sp.target);
+        lastMountFloorRef.current = sp.target;
         setSlidePos(sp.target);
         return;
       }
 
-      setSlidePos(sp.pos);
+      applySlideTransforms(sp.pos);
+      const nearest = Math.round(sp.pos);
+      if (nearest !== lastMountFloorRef.current) {
+        lastMountFloorRef.current = nearest;
+        setSlidePos(nearest);
+      }
       sp.rafId = window.requestAnimationFrame(step);
     };
 
     sp.rafId = window.requestAnimationFrame(step);
-  }, []);
+  }, [applySlideTransforms]);
 
   const transitionToSlide = useCallback(
     (nextSlide: number, initialVelSlidesPerSec = 0) => {
       const clamped = Math.max(0, Math.min(STAGE_SLIDES.length - 1, Math.round(nextSlide)));
       if (clamped === 0) setMountMirrorSlide(true);
       setActiveSlide(clamped);
+      setSlidePos(clamped);
+      lastMountFloorRef.current = clamped;
       const label = STAGE_SLIDES[clamped]?.label;
       if (label) {
         setSlidePillLabel(label);
@@ -582,7 +638,7 @@ export function App() {
         sp.rafId = 0;
         sp.pos = clamped;
         sp.vel = 0;
-        setSlidePos(clamped);
+        applySlideTransforms(clamped);
         return;
       }
       if (initialVelSlidesPerSec !== 0) {
@@ -590,7 +646,7 @@ export function App() {
       }
       runSpringLoop();
     },
-    [reducedMotion, runSpringLoop]
+    [reducedMotion, runSpringLoop, applySlideTransforms]
   );
 
   // Cleanup spring RAF on unmount
@@ -687,7 +743,12 @@ export function App() {
 
       if (clampedPos < 0.95) setMountMirrorSlide(true);
       springRef.current.pos = clampedPos;
-      setSlidePos(clampedPos);
+      applySlideTransforms(clampedPos);
+      const nearest = Math.round(clampedPos);
+      if (nearest !== lastMountFloorRef.current) {
+        lastMountFloorRef.current = nearest;
+        setSlidePos(nearest);
+      }
     };
 
     const finishSwipe = (e: PointerEvent) => {
@@ -719,7 +780,15 @@ export function App() {
       window.removeEventListener('pointerup', finishSwipe);
       window.removeEventListener('pointercancel', finishSwipe);
     };
-  }, [isAdminRoute, studioOpen, connectedOpen, lyricsOpen, coverflowOpen, transitionToSlide]);
+  }, [
+    isAdminRoute,
+    studioOpen,
+    connectedOpen,
+    lyricsOpen,
+    coverflowOpen,
+    transitionToSlide,
+    applySlideTransforms,
+  ]);
 
   const handleSetSleepTimer = useCallback((minutes: number | null) => {
     if (minutes === null) {
@@ -1553,7 +1622,13 @@ export function App() {
 
           return (
             <>
-              <div className="stage-slide" style={getSpringSlideStyle(0)}>
+              <div
+                ref={(el) => {
+                  slideElsRef.current[0] = el;
+                }}
+                className="stage-slide"
+                style={getSpringSlideStyle(0)}
+              >
                 {mountMirrorSlide && (
                   <Suspense fallback={null}>
                     <MirrorStage
@@ -1563,8 +1638,14 @@ export function App() {
                   </Suspense>
                 )}
               </div>
-              <div className="stage-slide" style={getSpringSlideStyle(1)}>
-                {Math.abs(slidePos - 1) < 1.15 && (
+              <div
+                ref={(el) => {
+                  slideElsRef.current[1] = el;
+                }}
+                className="stage-slide"
+                style={getSpringSlideStyle(1)}
+              >
+                {Math.abs(slidePos - 1) <= 1.25 && (
                   <Suspense fallback={null}>
                     <VinylSlide
                       isPlaying={isPlaying}
@@ -1578,8 +1659,14 @@ export function App() {
                   </Suspense>
                 )}
               </div>
-              <div className="stage-slide" style={getSpringSlideStyle(2)}>
-                {Math.abs(slidePos - 2) < 1.15 && (
+              <div
+                ref={(el) => {
+                  slideElsRef.current[2] = el;
+                }}
+                className="stage-slide"
+                style={getSpringSlideStyle(2)}
+              >
+                {Math.abs(slidePos - 2) <= 1.25 && (
                   <Suspense fallback={null}>
                     <RainWindowCanvas
                       isPlaying={isPlaying}
@@ -1590,8 +1677,14 @@ export function App() {
                   </Suspense>
                 )}
               </div>
-              <div className="stage-slide" style={getSpringSlideStyle(3)}>
-                {Math.abs(slidePos - 3) < 1.15 && (
+              <div
+                ref={(el) => {
+                  slideElsRef.current[3] = el;
+                }}
+                className="stage-slide"
+                style={getSpringSlideStyle(3)}
+              >
+                {Math.abs(slidePos - 3) <= 1.25 && (
                   <Suspense fallback={null}>
                     <EmberCanvas
                       isPlaying={isPlaying}
@@ -1603,7 +1696,13 @@ export function App() {
                   </Suspense>
                 )}
               </div>
-              <div className="stage-slide" style={getSpringSlideStyle(4)}>
+              <div
+                ref={(el) => {
+                  slideElsRef.current[4] = el;
+                }}
+                className="stage-slide"
+                style={getSpringSlideStyle(4)}
+              >
                 <FlowerCanvas
                   currentTime={currentTime}
                   duration={duration}
@@ -1616,8 +1715,14 @@ export function App() {
                   burstRef={burstRef}
                 />
               </div>
-              <div className="stage-slide" style={getSpringSlideStyle(5)}>
-                {Math.abs(slidePos - 5) < 1.15 && (
+              <div
+                ref={(el) => {
+                  slideElsRef.current[5] = el;
+                }}
+                className="stage-slide"
+                style={getSpringSlideStyle(5)}
+              >
+                {Math.abs(slidePos - 5) <= 1.25 && (
                   <MeteorCanvas
                     currentTime={currentTime}
                     isPlaying={isPlaying}
@@ -1627,8 +1732,14 @@ export function App() {
                   />
                 )}
               </div>
-              <div className="stage-slide" style={getSpringSlideStyle(6)}>
-                {Math.abs(slidePos - 6) < 1.15 && (
+              <div
+                ref={(el) => {
+                  slideElsRef.current[6] = el;
+                }}
+                className="stage-slide"
+                style={getSpringSlideStyle(6)}
+              >
+                {Math.abs(slidePos - 6) <= 1.25 && (
                   <Suspense fallback={null}>
                     <AuroraCanvas
                       isPlaying={isPlaying}
@@ -1640,8 +1751,14 @@ export function App() {
                   </Suspense>
                 )}
               </div>
-              <div className="stage-slide" style={getSpringSlideStyle(7)}>
-                {Math.abs(slidePos - 7) < 1.15 && (
+              <div
+                ref={(el) => {
+                  slideElsRef.current[7] = el;
+                }}
+                className="stage-slide"
+                style={getSpringSlideStyle(7)}
+              >
+                {Math.abs(slidePos - 7) <= 1.25 && (
                   <Suspense fallback={null}>
                     <OceanCanvas
                       isPlaying={isPlaying}
@@ -1653,8 +1770,14 @@ export function App() {
                   </Suspense>
                 )}
               </div>
-              <div className="stage-slide" style={getSpringSlideStyle(8)}>
-                {Math.abs(slidePos - 8) < 1.15 && (
+              <div
+                ref={(el) => {
+                  slideElsRef.current[8] = el;
+                }}
+                className="stage-slide"
+                style={getSpringSlideStyle(8)}
+              >
+                {Math.abs(slidePos - 8) <= 1.25 && (
                   <Suspense fallback={null}>
                     <LanternCanvas
                       isPlaying={isPlaying}
@@ -1671,16 +1794,15 @@ export function App() {
                 reducedMotion={reducedMotion}
                 tapRef={tapBurstRef}
               />
-              {seamGlowOpacity > 0.01 && (
-                <div
-                  className="stage-portal-rim"
-                  aria-hidden="true"
-                  style={{
-                    opacity: seamGlowOpacity,
-                    background: `radial-gradient(ellipse 36% 78% at 50% 50%, ${activeTheme.auraRgba} 0%, ${activeTheme.swatch}28 45%, transparent 78%)`,
-                  }}
-                />
-              )}
+              <div
+                ref={portalRimRef}
+                className="stage-portal-rim"
+                aria-hidden="true"
+                style={{
+                  opacity: seamGlowOpacity,
+                  background: `radial-gradient(ellipse 36% 78% at 50% 50%, ${activeTheme.auraRgba} 0%, ${activeTheme.swatch}28 45%, transparent 78%)`,
+                }}
+              />
             </>
           );
         })()}
