@@ -355,9 +355,19 @@ export function App() {
   );
 
   useEffect(() => {
-    if (introState === 'done') return;
-    const exitDelay = reducedMotion ? 120 : 1750;
-    const doneDelay = reducedMotion ? 320 : 2350;
+    if (introState === 'done') {
+      const prefetch = () => {
+        void import('./components/TrackStudioModal');
+      };
+      if (typeof window.requestIdleCallback === 'function') {
+        const id = window.requestIdleCallback(prefetch, { timeout: 1500 });
+        return () => window.cancelIdleCallback(id);
+      }
+      const tid = globalThis.setTimeout(prefetch, 400);
+      return () => globalThis.clearTimeout(tid);
+    }
+    const exitDelay = reducedMotion ? 100 : 1150;
+    const doneDelay = reducedMotion ? 260 : 1600;
     const tExit = window.setTimeout(() => setIntroState('exiting'), exitDelay);
     const tDone = window.setTimeout(() => setIntroState('done'), doneDelay);
     return () => {
@@ -373,7 +383,7 @@ export function App() {
         setResumeIslandVisible(true);
         scheduleResumeAutoHide(6500);
       }
-    }, 2450);
+    }, 1650);
     return () => {
       window.clearTimeout(showTimer);
       if (resumeTimerRef.current !== null) {

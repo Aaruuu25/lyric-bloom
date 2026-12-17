@@ -105,11 +105,18 @@ async function fetchLyricsOvh(artist: string, title: string): Promise<LyricMatch
   }
 }
 
+const lyricsSearchCache = new Map<string, LyricMatch[]>();
+const LYRICS_CACHE_MAX = 50;
+
 export async function searchSyncedLyrics(
   rawTitle: string,
   rawChannel = '',
   durationSec = 0
 ): Promise<LyricMatch[]> {
+  const cacheKey = `${rawTitle.trim().toLowerCase()}|${rawChannel.trim().toLowerCase()}|${Math.round(durationSec)}`;
+  const cached = lyricsSearchCache.get(cacheKey);
+  if (cached) return cached;
+
   const { artistGuess, titleGuess, fallbackQueries } = cleanTrackQuery(rawTitle, rawChannel);
 
   const seenIds = new Set<number>();
@@ -143,7 +150,7 @@ export async function searchSyncedLyrics(
     if (ovh) collected.push(ovh);
   }
 
-  return collected.sort((a, b) => {
+  const sorted = collected.sort((a, b) => {
     const aSynced = a.syncedLyrics ? 1 : 0;
     const bSynced = b.syncedLyrics ? 1 : 0;
     if (aSynced !== bSynced) return bSynced - aSynced;
@@ -160,6 +167,15 @@ export async function searchSyncedLyrics(
       artistGuess && b.artistName.toLowerCase().includes(artistGuess.toLowerCase()) ? 1 : 0;
     return bArtist - aArtist;
   });
+
+  if (sorted.length > 0) {
+    if (lyricsSearchCache.size >= LYRICS_CACHE_MAX) {
+      const oldest = lyricsSearchCache.keys().next().value;
+      if (oldest !== undefined) lyricsSearchCache.delete(oldest);
+    }
+    lyricsSearchCache.set(cacheKey, sorted);
+  }
+  return sorted;
 }
 
 /**
