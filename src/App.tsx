@@ -146,20 +146,21 @@ export function App() {
     return 'normal';
   });
   const intensityScale = INTENSITY_SCALE[intensity];
-  const [activeSlide, setActiveSlide] = useState<number>(homeSlide);
-  const [slidePos, setSlidePos] = useState<number>(homeSlide);
+  // Always open on the center Flowers screen on visit (never camera/first slide)
+  const [activeSlide, setActiveSlide] = useState<number>(FLOWERS_SLIDE_INDEX);
+  const [slidePos, setSlidePos] = useState<number>(FLOWERS_SLIDE_INDEX);
   const [slidePillLabel, setSlidePillLabel] = useState<string | null>(null);
   const slidePillTimerRef = useRef<number | null>(null);
   const mirrorMode = activeSlide === 0;
   const displayedDotSlide = activeSlide;
-  const [mountMirrorSlide, setMountMirrorSlide] = useState(() => homeSlide === 0);
+  const [mountMirrorSlide, setMountMirrorSlide] = useState(false);
   const [isDraggingSlide, setIsDraggingSlide] = useState(false);
   const activeSlideRef = useRef(activeSlide);
   activeSlideRef.current = activeSlide;
   const springRef = useRef({
-    pos: homeSlide,
+    pos: FLOWERS_SLIDE_INDEX,
     vel: 0,
-    target: homeSlide,
+    target: FLOWERS_SLIDE_INDEX,
     rafId: 0,
     lastTs: 0,
     dragging: false,
