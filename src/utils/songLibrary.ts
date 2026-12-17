@@ -302,7 +302,7 @@ export function toggleSongInPlaylist(playlistId: string, song: SavedSong): boole
   // Ensure song exists in library storage so it persists permanently for the playlist
   const items = readRawLibrary();
   if (!items.some((i) => i.videoId === song.videoId)) {
-    writeRawLibrary([song, ...items].slice(0, 60));
+    writeRawLibrary([song, ...items].slice(0, 120));
   }
   return true;
 }

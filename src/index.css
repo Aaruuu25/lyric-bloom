@@ -1659,7 +1659,7 @@ input,
   position: fixed;
   top: max(18px, env(safe-area-inset-top));
   right: max(18px, env(safe-area-inset-right));
-  z-index: 59;
+  z-index: 64;
   display: flex;
   align-items: center;
   gap: 10px;

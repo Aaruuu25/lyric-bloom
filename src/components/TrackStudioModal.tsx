@@ -463,14 +463,17 @@ export function TrackStudioModal({
       setLyricStatus('Could not fetch lyrics automatically — you can paste or tap lyrics.');
     }
 
-    const parsed = parseLrc(chosenLrc, item.durationSec);
-    setDraftTitle(chosenMeta.title);
-    setDraftArtist(chosenMeta.artist);
-    setDraftLrc(chosenLrc);
-    onUpdateYouTubeLyrics(item.videoId, chosenMeta, chosenLrc, parsed.lines);
-    setLoadingVideoId(null);
-    if (chosenLrc) {
-      onClose();
+    try {
+      const parsed = parseLrc(chosenLrc, item.durationSec);
+      setDraftTitle(chosenMeta.title);
+      setDraftArtist(chosenMeta.artist);
+      setDraftLrc(chosenLrc);
+      onUpdateYouTubeLyrics(item.videoId, chosenMeta, chosenLrc, parsed.lines);
+      if (chosenLrc) {
+        onClose();
+      }
+    } finally {
+      setLoadingVideoId(null);
     }
   };
 

@@ -410,6 +410,7 @@ export function App() {
 
     const handleWheel = (e: WheelEvent) => {
       if (studioOpen || connectedOpen || lyricsOpen || coverflowOpen) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (isScrollableTarget(e.target)) return;
       if (Math.abs(e.deltaY) < 0.5) return;
 
@@ -554,6 +555,7 @@ export function App() {
 
     const onPointerDown = (e: PointerEvent) => {
       if (studioOpen || connectedOpen || lyricsOpen || coverflowOpen) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
 
       const target = e.target as HTMLElement | null;
@@ -1105,6 +1107,7 @@ export function App() {
       }
 
       if (studioOpen || connectedOpen || lyricsOpen || coverflowOpen) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       if (e.code === 'Space') {
         e.preventDefault();
@@ -1916,7 +1919,7 @@ export function App() {
                 isFavorite: false,
               });
             }
-            setPlaylists(getPlaylists());
+            refreshLibrary();
             setActivePlaylistId(created.id);
             const firstMeta: TrackMeta = {
               title: first.title,

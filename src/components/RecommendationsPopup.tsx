@@ -38,20 +38,32 @@ export function RecommendationsPopup({
   const [busyId, setBusyId] = useState<string | null>(null);
   const lastFetchedSeedRef = useRef<string | null>(null);
   const closeTimerRef = useRef<number | null>(null);
+  const fadeTimerRef = useRef<number | null>(null);
   const remainingRef = useRef<number>(DISPLAY_DURATION_MS);
   const startedAtRef = useRef<number>(0);
 
-  const dismiss = () => {
+  const clearTimers = () => {
     if (closeTimerRef.current !== null) {
       window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
+    if (fadeTimerRef.current !== null) {
+      window.clearTimeout(fadeTimerRef.current);
+      fadeTimerRef.current = null;
+    }
+  };
+
+  const dismiss = () => {
+    clearTimers();
     setClosing(true);
-    window.setTimeout(() => {
+    fadeTimerRef.current = window.setTimeout(() => {
+      fadeTimerRef.current = null;
       setVisible(false);
       setClosing(false);
     }, 280);
   };
+
+  useEffect(() => () => clearTimers(), []);
 
   useEffect(() => {
     if (!seedVideoId || suppressed || lastFetchedSeedRef.current === seedVideoId) return;
@@ -69,6 +81,7 @@ export function RecommendationsPopup({
         const data = (await resp.json()) as { items?: YouTubeRecommendation[] };
         if (cancelled || !data.items || data.items.length === 0) return;
 
+        clearTimers();
         setItems(data.items.slice(0, 6));
         remainingRef.current = DISPLAY_DURATION_MS;
         setClosing(false);
@@ -223,6 +236,7 @@ export function RecommendationsPopup({
 
       <div className="yt-rec-progress" aria-hidden="true">
         <div
+          key={seedVideoId ?? 'rec'}
           className="yt-rec-progress-bar"
           style={{
             animationDuration: `${DISPLAY_DURATION_MS}ms`,
