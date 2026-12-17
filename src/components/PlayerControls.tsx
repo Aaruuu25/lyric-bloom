@@ -13,6 +13,7 @@ import {
   Moon,
   Pause,
   PictureInPicture2,
+  Pin,
   Play,
   Radio,
   Search,
@@ -31,6 +32,8 @@ import {
   MOOD_THEME_LIST,
   MOOD_THEMES,
   type MoodThemeId,
+  STAGE_SLIDES,
+  type VisualIntensity,
 } from '../types/theme';
 import type { LyricPosition } from './LyricStage';
 
@@ -53,6 +56,9 @@ interface PlayerControlsProps {
   autoPlayMode: 'off' | 'queue' | 'shuffle';
   pureGarden: boolean;
   mirrorMode: boolean;
+  activeSlide: number;
+  homeSlide: number;
+  intensity: VisualIntensity;
   sleepMinutesLeft: number | null;
   isRecording: boolean;
   recordingSec: number;
@@ -63,6 +69,9 @@ interface PlayerControlsProps {
   onToggleReducedMotion: () => void;
   onTogglePureGarden: () => void;
   onToggleMirrorMode: () => void;
+  onSelectSlide: (idx: number) => void;
+  onPinHomeSlide: (idx: number) => void;
+  onSelectIntensity: (intensity: VisualIntensity) => void;
   onToggleRecord: () => void;
   onTogglePip: () => void;
   onSetSleepTimer: (minutes: number | null) => void;
@@ -107,6 +116,9 @@ export function PlayerControls({
   autoPlayMode,
   pureGarden,
   mirrorMode,
+  activeSlide,
+  homeSlide,
+  intensity,
   sleepMinutesLeft,
   isRecording,
   recordingSec,
@@ -117,6 +129,9 @@ export function PlayerControls({
   onToggleReducedMotion,
   onTogglePureGarden,
   onToggleMirrorMode,
+  onSelectSlide,
+  onPinHomeSlide,
+  onSelectIntensity,
   onToggleRecord,
   onTogglePip,
   onSetSleepTimer,
@@ -256,7 +271,7 @@ export function PlayerControls({
             </span>
           </div>
           <div className="garden-sleep-row">
-            {[null, 15, 30, 60].map((mins) => {
+            {([null, 15, 30, 60] as const).map((mins) => {
               const active =
                 mins === null
                   ? sleepMinutesLeft === null
@@ -277,6 +292,56 @@ export function PlayerControls({
                 </button>
               );
             })}
+          </div>
+
+          <div className="garden-popover-header garden-mood-header">
+            <span>Stage Slides (8) • Pin Home</span>
+          </div>
+          <div className="garden-slides-grid">
+            {STAGE_SLIDES.map((slide) => {
+              const isCurrent = activeSlide === slide.index;
+              const isPinned = homeSlide === slide.index;
+              return (
+                <div
+                  key={slide.id}
+                  className={`garden-slide-chip ${isCurrent ? 'is-active' : ''}`}
+                >
+                  <button
+                    type="button"
+                    className="garden-slide-jump"
+                    onClick={() => onSelectSlide(slide.index)}
+                  >
+                    {slide.label}
+                  </button>
+                  <button
+                    type="button"
+                    className={`garden-slide-pin ${isPinned ? 'is-pinned' : ''}`}
+                    onClick={() => onPinHomeSlide(slide.index)}
+                    title={isPinned ? 'Pinned as default home slide' : 'Pin as default home slide'}
+                    aria-label={`Pin ${slide.label} as home slide`}
+                  >
+                    <Pin size={11} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="garden-popover-header garden-mood-header">
+            <span>Audio-Reactive Intensity</span>
+          </div>
+          <div className="garden-sleep-row">
+            {(['calm', 'normal', 'intense'] as const).map((lvl) => (
+              <button
+                key={lvl}
+                type="button"
+                className={`garden-mood-pill ${intensity === lvl ? 'is-active' : ''}`}
+                onClick={() => onSelectIntensity(lvl)}
+                style={{ textTransform: 'capitalize' }}
+              >
+                {lvl}
+              </button>
+            ))}
           </div>
         </div>
       )}

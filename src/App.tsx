@@ -5,10 +5,14 @@ import { MeteorCanvas } from './components/MeteorCanvas';
 import { type LyricPosition, LyricStage } from './components/LyricStage';
 import { NowPlayingCard } from './components/NowPlayingCard';
 import { PlayerControls } from './components/PlayerControls';
+import { TapBurstCanvas, type TapBurstFn } from './components/TapBurstCanvas';
 import type { StudioTab } from './components/TrackStudioModal';
 
 const AdminPage = lazy(() =>
   import('./components/AdminPage').then((m) => ({ default: m.AdminPage }))
+);
+const AuroraCanvas = lazy(() =>
+  import('./components/AuroraCanvas').then((m) => ({ default: m.AuroraCanvas }))
 );
 const CoverflowSwitcher = lazy(() =>
   import('./components/CoverflowSwitcher').then((m) => ({ default: m.CoverflowSwitcher }))
@@ -16,11 +20,23 @@ const CoverflowSwitcher = lazy(() =>
 const ConnectedModal = lazy(() =>
   import('./components/ConnectedModal').then((m) => ({ default: m.ConnectedModal }))
 );
+const EmberCanvas = lazy(() =>
+  import('./components/EmberCanvas').then((m) => ({ default: m.EmberCanvas }))
+);
 const LyricsDrawer = lazy(() =>
   import('./components/LyricsDrawer').then((m) => ({ default: m.LyricsDrawer }))
 );
 const MirrorStage = lazy(() =>
   import('./components/MirrorStage').then((m) => ({ default: m.MirrorStage }))
+);
+const OceanCanvas = lazy(() =>
+  import('./components/OceanCanvas').then((m) => ({ default: m.OceanCanvas }))
+);
+const RainWindowCanvas = lazy(() =>
+  import('./components/RainWindowCanvas').then((m) => ({ default: m.RainWindowCanvas }))
+);
+const VinylSlide = lazy(() =>
+  import('./components/VinylSlide').then((m) => ({ default: m.VinylSlide }))
 );
 const TrackStudioModal = lazy(() =>
   import('./components/TrackStudioModal').then((m) => ({ default: m.TrackStudioModal }))
@@ -36,10 +52,13 @@ import type { LyricLine, TrackMeta, YouTubeSearchResult } from './types/lyrics';
 import {
   FLOWER_SPECIES,
   type FlowerSpeciesId,
+  INTENSITY_SCALE,
   LYRIC_FONT_MAP,
   type LyricFontId,
   MOOD_THEMES,
   type MoodThemeId,
+  STAGE_SLIDES,
+  type VisualIntensity,
 } from './types/theme';
 import { type ClipRecorderHandle, startClipRecording } from './utils/clipRecorder';
 import { parseLrc } from './utils/lrcParser';
@@ -104,23 +123,45 @@ export function App() {
   });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [pureGarden, setPureGarden] = useState(false);
-  const [activeSlide, setActiveSlide] = useState<0 | 1 | 2>(1);
-  const [slidePos, setSlidePos] = useState<number>(1);
+  const [homeSlide, setHomeSlide] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('lyric-bloom:home-slide:v1'));
+      if (Number.isInteger(saved) && saved >= 0 && saved < STAGE_SLIDES.length) return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 1;
+  });
+  const [intensity, setIntensity] = useState<VisualIntensity>(() => {
+    try {
+      const saved = localStorage.getItem('lyric-bloom:visual-intensity:v1');
+      if (saved === 'calm' || saved === 'normal' || saved === 'intense') return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 'normal';
+  });
+  const intensityScale = INTENSITY_SCALE[intensity];
+  const [activeSlide, setActiveSlide] = useState<number>(homeSlide);
+  const [slidePos, setSlidePos] = useState<number>(homeSlide);
+  const [slidePillLabel, setSlidePillLabel] = useState<string | null>(null);
+  const slidePillTimerRef = useRef<number | null>(null);
   const mirrorMode = activeSlide === 0;
   const displayedDotSlide = activeSlide;
-  const [mountMirrorSlide, setMountMirrorSlide] = useState(false);
+  const [mountMirrorSlide, setMountMirrorSlide] = useState(() => homeSlide === 0);
   const [isDraggingSlide, setIsDraggingSlide] = useState(false);
   const activeSlideRef = useRef(activeSlide);
   activeSlideRef.current = activeSlide;
   const springRef = useRef({
-    pos: 1,
+    pos: homeSlide,
     vel: 0,
-    target: 1,
+    target: homeSlide,
     rafId: 0,
     lastTs: 0,
     dragging: false,
   });
   const didDragSlideRef = useRef(false);
+  const tapBurstRef = useRef<TapBurstFn | null>(null);
   const [sleepEndAt, setSleepEndAt] = useState<number | null>(null);
   const [sleepMinutesLeft, setSleepMinutesLeft] = useState<number | null>(null);
   const [isRecording, setIsRecording] = useState(false);
@@ -505,18 +546,28 @@ export function App() {
   }, []);
 
   const transitionToSlide = useCallback(
-    (nextSlide: 0 | 1 | 2, initialVelSlidesPerSec = 0) => {
-      if (nextSlide === 0) setMountMirrorSlide(true);
-      setActiveSlide(nextSlide);
+    (nextSlide: number, initialVelSlidesPerSec = 0) => {
+      const clamped = Math.max(0, Math.min(STAGE_SLIDES.length - 1, Math.round(nextSlide)));
+      if (clamped === 0) setMountMirrorSlide(true);
+      setActiveSlide(clamped);
+      const label = STAGE_SLIDES[clamped]?.label;
+      if (label) {
+        setSlidePillLabel(label);
+        if (slidePillTimerRef.current !== null) window.clearTimeout(slidePillTimerRef.current);
+        slidePillTimerRef.current = window.setTimeout(() => {
+          setSlidePillLabel(null);
+          slidePillTimerRef.current = null;
+        }, 1400);
+      }
       const sp = springRef.current;
-      sp.target = nextSlide;
+      sp.target = clamped;
       sp.dragging = false;
       if (reducedMotion) {
         if (sp.rafId) window.cancelAnimationFrame(sp.rafId);
         sp.rafId = 0;
-        sp.pos = nextSlide;
+        sp.pos = clamped;
         sp.vel = 0;
-        setSlidePos(nextSlide);
+        setSlidePos(clamped);
         return;
       }
       if (initialVelSlidesPerSec !== 0) {
@@ -606,10 +657,11 @@ export function App() {
 
       const vw = stageEl.clientWidth || window.innerWidth || 1;
       const rawPos = swipe.startPos - dx / vw;
-      // Gentle rubber-band resistance past edges 0 and 2
+      const maxSlide = STAGE_SLIDES.length - 1;
+      // Gentle rubber-band resistance past edges 0 and maxSlide
       let clampedPos = rawPos;
       if (rawPos < 0) clampedPos = rawPos * 0.25;
-      else if (rawPos > 2) clampedPos = 2 + (rawPos - 2) * 0.25;
+      else if (rawPos > maxSlide) clampedPos = maxSlide + (rawPos - maxSlide) * 0.25;
 
       const now = performance.now();
       const dt = Math.max(8, now - swipe.lastTime) / 1000;
@@ -632,7 +684,7 @@ export function App() {
 
         // Project slightly ahead using flick velocity so quick swipes feel effortless
         const projected = sp.pos + swipe.velSlidesPerSec * 0.14;
-        const nextSlide = Math.max(0, Math.min(2, Math.round(projected))) as 0 | 1 | 2;
+        const nextSlide = Math.max(0, Math.min(STAGE_SLIDES.length - 1, Math.round(projected)));
         transitionToSlide(nextSlide, swipe.velSlidesPerSec);
 
         window.setTimeout(() => {
@@ -1456,7 +1508,7 @@ export function App() {
       <div className="bg-center-aura" aria-hidden="true" />
       <div className="stage-slides-viewport">
         {(() => {
-          const getSpringSlideStyle = (index: 0 | 1 | 2): React.CSSProperties => {
+          const getSpringSlideStyle = (index: number): React.CSSProperties => {
             const dist = index - slidePos;
             const absD = Math.abs(dist);
             if (absD >= 0.995) {
@@ -1507,14 +1559,87 @@ export function App() {
                 />
               </div>
               <div className="stage-slide" style={getSpringSlideStyle(2)}>
-                <MeteorCanvas
-                  currentTime={currentTime}
-                  isPlaying={isPlaying}
-                  theme={activeTheme}
-                  reducedMotion={reducedMotion}
-                  sampleBass={sampleBass}
-                />
+                {Math.abs(slidePos - 2) < 1.15 && (
+                  <MeteorCanvas
+                    currentTime={currentTime}
+                    isPlaying={isPlaying}
+                    theme={activeTheme}
+                    reducedMotion={reducedMotion}
+                    sampleBass={sampleBass}
+                  />
+                )}
               </div>
+              <div className="stage-slide" style={getSpringSlideStyle(3)}>
+                {Math.abs(slidePos - 3) < 1.15 && (
+                  <Suspense fallback={null}>
+                    <VinylSlide
+                      isPlaying={isPlaying}
+                      coverUrl={meta.coverUrl}
+                      title={meta.title}
+                      artist={meta.artist}
+                      theme={activeTheme}
+                      reducedMotion={reducedMotion}
+                      intensityScale={intensityScale}
+                    />
+                  </Suspense>
+                )}
+              </div>
+              <div className="stage-slide" style={getSpringSlideStyle(4)}>
+                {Math.abs(slidePos - 4) < 1.15 && (
+                  <Suspense fallback={null}>
+                    <AuroraCanvas
+                      isPlaying={isPlaying}
+                      theme={activeTheme}
+                      reducedMotion={reducedMotion}
+                      sampleBass={() => sampleBass(currentTime)}
+                      intensityScale={intensityScale}
+                    />
+                  </Suspense>
+                )}
+              </div>
+              <div className="stage-slide" style={getSpringSlideStyle(5)}>
+                {Math.abs(slidePos - 5) < 1.15 && (
+                  <Suspense fallback={null}>
+                    <RainWindowCanvas
+                      isPlaying={isPlaying}
+                      theme={activeTheme}
+                      reducedMotion={reducedMotion}
+                      intensityScale={intensityScale}
+                    />
+                  </Suspense>
+                )}
+              </div>
+              <div className="stage-slide" style={getSpringSlideStyle(6)}>
+                {Math.abs(slidePos - 6) < 1.15 && (
+                  <Suspense fallback={null}>
+                    <OceanCanvas
+                      isPlaying={isPlaying}
+                      theme={activeTheme}
+                      reducedMotion={reducedMotion}
+                      sampleBass={() => sampleBass(currentTime)}
+                      intensityScale={intensityScale}
+                    />
+                  </Suspense>
+                )}
+              </div>
+              <div className="stage-slide" style={getSpringSlideStyle(7)}>
+                {Math.abs(slidePos - 7) < 1.15 && (
+                  <Suspense fallback={null}>
+                    <EmberCanvas
+                      isPlaying={isPlaying}
+                      theme={activeTheme}
+                      reducedMotion={reducedMotion}
+                      sampleBass={() => sampleBass(currentTime)}
+                      intensityScale={intensityScale}
+                    />
+                  </Suspense>
+                )}
+              </div>
+              <TapBurstCanvas
+                theme={activeTheme}
+                reducedMotion={reducedMotion}
+                tapRef={tapBurstRef}
+              />
               {seamGlowOpacity > 0.01 && (
                 <div
                   className="stage-portal-rim"
@@ -1561,6 +1686,11 @@ export function App() {
           }
           if (studioOpen || connectedOpen || lyricsOpen) return;
           burstRef.current?.(e.clientX, e.clientY);
+          tapBurstRef.current?.(
+            e.clientX,
+            e.clientY,
+            STAGE_SLIDES[activeSlide]?.id ?? 'flowers'
+          );
           if (!mediaSource) {
             openStudio('youtube');
           } else {
@@ -1627,35 +1757,28 @@ export function App() {
         </section>
       )}
 
-      {/* Bottom-left slide indicator dots (Mirror / Flowers Home / Meteor Shower) */}
+      {slidePillLabel && (
+        <div className="slide-label-pill" role="status" aria-live="polite">
+          {slidePillLabel}
+        </div>
+      )}
+
+      {/* Bottom-left slide indicator dots */}
       <nav
         className={`stage-slide-dots ${controlsVisible ? 'is-visible' : 'is-idle'}`}
         aria-label="Stage view slides"
       >
-        <button
-          type="button"
-          className={`stage-slide-dot ${displayedDotSlide === 0 ? 'is-active' : ''}`}
-          onClick={() => transitionToSlide(0)}
-          aria-label="Sing-Along Mirror view"
-          aria-pressed={displayedDotSlide === 0}
-          title="Sing-Along Mirror"
-        />
-        <button
-          type="button"
-          className={`stage-slide-dot ${displayedDotSlide === 1 ? 'is-active' : ''}`}
-          onClick={() => transitionToSlide(1)}
-          aria-label="Flower view"
-          aria-pressed={displayedDotSlide === 1}
-          title="Flowers"
-        />
-        <button
-          type="button"
-          className={`stage-slide-dot ${displayedDotSlide === 2 ? 'is-active' : ''}`}
-          onClick={() => transitionToSlide(2)}
-          aria-label="Meteor shower view"
-          aria-pressed={displayedDotSlide === 2}
-          title="Meteor Shower"
-        />
+        {STAGE_SLIDES.map((slide) => (
+          <button
+            key={slide.id}
+            type="button"
+            className={`stage-slide-dot ${displayedDotSlide === slide.index ? 'is-active' : ''}`}
+            onClick={() => transitionToSlide(slide.index)}
+            aria-label={`${slide.label} view`}
+            aria-pressed={displayedDotSlide === slide.index}
+            title={slide.label}
+          />
+        ))}
       </nav>
 
       {/* Bottom controls */}
@@ -1679,6 +1802,9 @@ export function App() {
           autoPlayMode={autoPlayMode}
           pureGarden={pureGarden}
           mirrorMode={mirrorMode}
+          activeSlide={activeSlide}
+          homeSlide={homeSlide}
+          intensity={intensity}
           sleepMinutesLeft={sleepMinutesLeft}
           isRecording={isRecording}
           recordingSec={recordingSec}
@@ -1689,6 +1815,26 @@ export function App() {
           onToggleReducedMotion={() => setReducedMotion((v) => !v)}
           onTogglePureGarden={() => setPureGarden((v) => !v)}
           onToggleMirrorMode={() => transitionToSlide(activeSlide === 0 ? 1 : 0)}
+          onSelectSlide={(idx) => transitionToSlide(idx)}
+          onPinHomeSlide={(idx) => {
+            setHomeSlide(idx);
+            try {
+              localStorage.setItem('lyric-bloom:home-slide:v1', String(idx));
+            } catch {
+              // ignore storage errors
+            }
+            transitionToSlide(idx);
+            setToastMsg(`Pinned "${STAGE_SLIDES[idx]?.label ?? 'Slide'}" as home`);
+            window.setTimeout(() => setToastMsg(null), 2000);
+          }}
+          onSelectIntensity={(next) => {
+            setIntensity(next);
+            try {
+              localStorage.setItem('lyric-bloom:visual-intensity:v1', next);
+            } catch {
+              // ignore storage errors
+            }
+          }}
           onToggleRecord={handleToggleRecord}
           onTogglePip={handleTogglePip}
           onSetSleepTimer={handleSetSleepTimer}

@@ -3936,3 +3936,261 @@ input,
     font-size: 16px;
   }
 }
+
+/* Tap-to-Interact Overlay Canvas */
+.tap-burst-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 16;
+  pointer-events: none;
+}
+
+/* Slide Name Pill on Swipe/Switch */
+.slide-label-pill {
+  position: fixed;
+  top: max(20px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 56;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(14, 16, 28, 0.78);
+  border: 1px solid rgba(249, 223, 159, 0.28);
+  color: var(--warm-white);
+  font-size: 0.74rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  backdrop-filter: blur(12px);
+  pointer-events: none;
+  animation: slideLabelIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes slideLabelIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+/* Vinyl Turntable Slide */
+.vinyl-slide {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.vinyl-aura {
+  position: absolute;
+  width: min(76vw, 520px);
+  height: min(76vw, 520px);
+  border-radius: 50%;
+  transition: opacity 500ms ease;
+}
+
+.vinyl-turntable {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(68vw, 340px);
+  height: min(68vw, 340px);
+}
+
+.vinyl-disc {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle, #181a24 0%, #090a10 64%, #141622 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  animation: vinylSpin 14s linear infinite;
+}
+
+@keyframes vinylSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.vinyl-grooves {
+  position: absolute;
+  inset: 7%;
+  border-radius: 50%;
+  background: repeating-radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.04) 0px,
+    rgba(255, 255, 255, 0.04) 1px,
+    transparent 1px,
+    transparent 5px
+  );
+  pointer-events: none;
+}
+
+.vinyl-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 25deg,
+    transparent 0deg 40deg,
+    rgba(255, 255, 255, 0.08) 65deg,
+    transparent 95deg 220deg,
+    rgba(255, 255, 255, 0.07) 245deg,
+    transparent 275deg 360deg
+  );
+  pointer-events: none;
+}
+
+.vinyl-label {
+  position: relative;
+  width: 38%;
+  height: 38%;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid rgba(249, 223, 159, 0.45);
+  box-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+  background: #141728;
+}
+
+.vinyl-label img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.vinyl-label-fallback {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--warm-muted);
+}
+
+.vinyl-spindle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #0a0b12;
+  border: 2px solid rgba(249, 223, 159, 0.72);
+}
+
+.vinyl-tonearm {
+  position: absolute;
+  top: -10px;
+  right: -18px;
+  width: 28px;
+  height: 28px;
+  transform-origin: center center;
+  transform: rotate(-22deg);
+  transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vinyl-tonearm.is-playing {
+  transform: rotate(10deg);
+}
+
+.vinyl-tonearm-base {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #d6d0c4, #595550);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+}
+
+.vinyl-tonearm-arm {
+  position: absolute;
+  top: 13px;
+  left: 11px;
+  width: 4px;
+  height: min(36vw, 170px);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #dcd5c9, #7c776e);
+  transform-origin: top center;
+  transform: rotate(14deg);
+}
+
+.vinyl-tonearm-head {
+  position: absolute;
+  bottom: -6px;
+  left: -4px;
+  width: 12px;
+  height: 18px;
+  border-radius: 3px;
+  background: #232638;
+  border: 1px solid rgba(249, 223, 159, 0.5);
+}
+
+/* Garden Popover: Slide Picker & Home Pin */
+.garden-slides-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.garden-slide-chip {
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+
+.garden-slide-chip.is-active {
+  background: rgba(234, 184, 194, 0.14);
+  border-color: rgba(249, 223, 159, 0.5);
+}
+
+.garden-slide-jump {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 8px;
+  border: none;
+  background: transparent;
+  color: var(--warm-white);
+  font-size: 0.74rem;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.garden-slide-pin {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 28px;
+  border: none;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  background: transparent;
+  color: var(--warm-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.garden-slide-pin:hover,
+.garden-slide-pin.is-pinned {
+  color: #f9df9f;
+  background: rgba(249, 223, 159, 0.14);
+}

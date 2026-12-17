@@ -128,3 +128,38 @@ export const MOOD_THEME_LIST: MoodTheme[] = [
   MOOD_THEMES['moonlit-blue'],
   MOOD_THEMES['golden-spring'],
 ];
+
+export type SlideId =
+  | 'mirror'
+  | 'flowers'
+  | 'meteors'
+  | 'vinyl'
+  | 'aurora'
+  | 'rain'
+  | 'ocean'
+  | 'embers';
+
+export interface StageSlideInfo {
+  id: SlideId;
+  index: number;
+  label: string;
+}
+
+export const STAGE_SLIDES: StageSlideInfo[] = [
+  { id: 'mirror', index: 0, label: 'Mirror' },
+  { id: 'flowers', index: 1, label: 'Flowers' },
+  { id: 'meteors', index: 2, label: 'Meteors' },
+  { id: 'vinyl', index: 3, label: 'Vinyl' },
+  { id: 'aurora', index: 4, label: 'Aurora' },
+  { id: 'rain', index: 5, label: 'Rainy Window' },
+  { id: 'ocean', index: 6, label: 'Ocean' },
+  { id: 'embers', index: 7, label: 'Embers' },
+];
+
+export type VisualIntensity = 'calm' | 'normal' | 'intense';
+
+export const INTENSITY_SCALE: Record<VisualIntensity, number> = {
+  calm: 0.55,
+  normal: 1,
+  intense: 1.55,
+};
